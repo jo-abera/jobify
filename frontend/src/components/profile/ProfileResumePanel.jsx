@@ -8,6 +8,7 @@ import { scoreResume, scoreResumeFile, scoreStoredResume } from '../../api/resum
 import ResumeScoreResult from '../ResumeScoreResult';
 import { useAuth } from '../../context/AuthContext';
 import SplitResumeLayout from '../resume/ResumeScorerLayouts';
+import { MIN_JOB_DESCRIPTION_CHARS } from '../resume/ResumeScorerFields';
 import ProfileCurrentResume from './ProfileCurrentResume';
 import ProfileResumeStorage from './ProfileResumeStorage';
 import ProfileResumeVersionHistory from './ProfileResumeVersionHistory';
@@ -21,6 +22,8 @@ export default function ProfileResumePanel({ showIntro = true, showScoring = tru
   const [resumeFile, setResumeFile] = useState(null);
   const [savedJobs, setSavedJobs] = useState([]);
   const [jobId, setJobId] = useState('');
+  const [jobInputMode, setJobInputMode] = useState('paste');
+  const [jobDescription, setJobDescription] = useState('');
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -36,7 +39,12 @@ export default function ProfileResumePanel({ showIntro = true, showScoring = tru
     getSavedJobs()
       .then((res) => {
         setSavedJobs(res.data);
-        if (res.data.length > 0) setJobId(res.data[0].jobId);
+        if (res.data.length > 0) {
+          setJobId(res.data[0].jobId);
+          setJobInputMode('saved');
+        } else {
+          setJobInputMode('paste');
+        }
       })
       .catch(() => {});
     return undefined;
@@ -53,19 +61,37 @@ export default function ProfileResumePanel({ showIntro = true, showScoring = tru
     setError('');
   };
 
+  const jobTargetReady =
+    jobInputMode === 'saved'
+      ? savedJobs.length > 0 && Boolean(jobId)
+      : jobDescription.trim().length >= MIN_JOB_DESCRIPTION_CHARS;
+
   const canSubmit =
-    savedJobs.length > 0 &&
-    jobId &&
+    jobTargetReady &&
     (inputMode === 'saved'
       ? hasSavedResume
       : inputMode === 'upload'
         ? !!resumeFile
         : !!resume.trim());
 
+  const buildJobTarget = () =>
+    jobInputMode === 'saved'
+      ? { jobId }
+      : { jobDescription: jobDescription.trim() };
+
   const handleScore = async (e) => {
     e.preventDefault();
-    if (!jobId) {
-      setError('Please select a saved job from your tracker.');
+    if (jobInputMode === 'saved' && (!jobId || savedJobs.length === 0)) {
+      setError('Select a saved job from your tracker, or paste an external job description.');
+      return;
+    }
+    if (
+      jobInputMode === 'paste' &&
+      jobDescription.trim().length < MIN_JOB_DESCRIPTION_CHARS
+    ) {
+      setError(
+        `Paste the full job description (at least ${MIN_JOB_DESCRIPTION_CHARS} characters).`,
+      );
       return;
     }
     if (inputMode === 'saved' && !hasSavedResume) {
@@ -86,12 +112,13 @@ export default function ProfileResumePanel({ showIntro = true, showScoring = tru
     setResult(null);
 
     try {
+      const jobTarget = buildJobTarget();
       const res =
         inputMode === 'saved'
-          ? await scoreStoredResume(jobId)
+          ? await scoreStoredResume(jobTarget)
           : inputMode === 'upload'
-            ? await scoreResumeFile(jobId, resumeFile)
-            : await scoreResume({ jobId, resume: resume.trim() });
+            ? await scoreResumeFile(jobTarget, resumeFile)
+            : await scoreResume({ ...jobTarget, resume: resume.trim() });
       setResult(res.data);
     } catch (err) {
       setError(getErrorMessage(err));
@@ -111,6 +138,10 @@ export default function ProfileResumePanel({ showIntro = true, showScoring = tru
     savedJobs,
     jobId,
     setJobId,
+    jobInputMode,
+    setJobInputMode,
+    jobDescription,
+    setJobDescription,
     error,
     loading,
     canSubmit,
@@ -127,8 +158,8 @@ export default function ProfileResumePanel({ showIntro = true, showScoring = tru
           <p className="mt-1 text-sm text-text-muted">
             {showScoring ? (
               <>
-                Save a resume on your account, then score it against jobs in your tracker (or use a
-                one-off upload/paste for scoring only).
+                Save a resume on your account, then score it against saved listings or pasted job
+                descriptions from anywhere (one-off upload/paste works for scoring only).
               </>
             ) : (
               <>

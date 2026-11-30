@@ -79,7 +79,7 @@ export default function JobDetail() {
     try {
       const res =
         inputMode === 'upload'
-          ? await scoreResumeFile(id, resumeFile)
+          ? await scoreResumeFile({ jobId: id }, resumeFile)
           : await scoreResume({ resume: resumeText, jobId: id });
       setScoreResult(res.data);
     } catch (err) {

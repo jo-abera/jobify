@@ -289,8 +289,9 @@ GET    /api/tracker
 POST   /api/tracker
 PATCH  /api/tracker/:id
 DELETE /api/tracker/:id
-POST   /api/resume/score
-POST   /api/resume/score-file
+POST   /api/resume/score          (resume + jobId or jobDescription)
+POST   /api/resume/score-file      (multipart; jobId or jobDescription)
+POST   /api/resume/score-stored    (saved resume + jobId or jobDescription)
 GET    /api/resume/current/file
 ```
 

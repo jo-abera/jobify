@@ -6,7 +6,7 @@
  * GET /current/file   — stream saved resume (inline or attachment)
  * POST /current       — save or replace the user's profile resume
  * DELETE /current     — remove saved resume
- * POST /score-stored  — score the saved profile resume for a jobId
+ * POST /score-stored  — score saved resume (jobId or jobDescription)
  * GET  /versions      — upload history
  * GET  /versions/:id/file — stream a historical version
  * POST /versions/:id/current — restore as current resume

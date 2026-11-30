@@ -15,7 +15,7 @@ export default function Resume() {
             className="mb-0"
             overline="AI tools"
             title="Resume & matching"
-            description="Upload and manage your resume, then score it against jobs in your tracker."
+            description="Upload and manage your resume, then score it against saved jobs or pasted postings from any site."
           />
         </div>
       </section>
