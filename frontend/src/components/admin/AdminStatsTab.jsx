@@ -3,25 +3,14 @@ import { Bar, Line } from 'react-chartjs-2';
 import { useTheme } from '../../context/ThemeContext';
 import { getChartGridColor, getChartTickColor, getChartTooltipTheme } from '../../utils/chartTheme';
 import ApplicationsStatusCard from './ApplicationsStatusCard';
+import { AdminKpiCard, AdminChartCard } from './AdminLayout';
 
-function StatCard({ label, value, color }) {
-  return (
-    <div className="rounded-xl border border-border bg-bg-card p-5">
-      <div className="mb-1 text-3xl font-semibold" style={{ color: color || 'var(--color-text-primary)' }}>
-        {value ?? '—'}
-      </div>
-      <div className="text-sm text-text-secondary">{label}</div>
-    </div>
-  );
-}
-
-function ChartCard({ title, children, className = '' }) {
-  return (
-    <div className={`rounded-xl border border-border bg-bg-card p-5 ${className}`}>
-      <h3 className="mb-4 text-sm font-medium text-text-secondary">{title}</h3>
-      {children}
-    </div>
-  );
+function countByStatus(applicationsByStatus, keys) {
+  if (!applicationsByStatus?.length) return 0;
+  const set = new Set(keys);
+  return applicationsByStatus
+    .filter((row) => set.has(row.status))
+    .reduce((sum, row) => sum + row._count.status, 0);
 }
 
 export default function AdminStatsTab({ stats, loading }) {
@@ -54,18 +43,31 @@ export default function AdminStatsTab({ stats, loading }) {
   }, [theme]);
 
   if (loading) {
-    return <p className="text-text-secondary">Loading stats...</p>;
+    return (
+      <div className="admin-stats-skeleton grid gap-4">
+        <div className="h-28 animate-pulse rounded-2xl bg-bg-secondary" />
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-28 animate-pulse rounded-2xl bg-bg-secondary" />
+          ))}
+        </div>
+      </div>
+    );
   }
   if (!stats) return null;
+
+  const appliedCount = countByStatus(stats.applicationsByStatus, ['applied']);
+  const interviewingCount = countByStatus(stats.applicationsByStatus, ['interview', 'interviewing']);
+  const offeredCount = countByStatus(stats.applicationsByStatus, ['offer', 'offered']);
 
   const jobsBarData = {
     labels: stats.jobsPerDay?.map((d) => d.date) ?? [],
     datasets: [
       {
-        label: 'Jobs Added',
+        label: 'New listings',
         data: stats.jobsPerDay?.map((d) => d.count) ?? [],
         backgroundColor: '#076682',
-        borderRadius: 6,
+        borderRadius: 8,
         borderSkipped: false,
       },
     ],
@@ -75,14 +77,14 @@ export default function AdminStatsTab({ stats, loading }) {
     labels: stats.usersPerDay?.map((d) => d.date) ?? [],
     datasets: [
       {
-        label: 'New Users',
+        label: 'Sign-ups',
         data: stats.usersPerDay?.map((d) => d.count) ?? [],
-        borderColor: '#16a34a',
-        backgroundColor: 'rgba(22,163,74,0.12)',
+        borderColor: '#5eb8c9',
+        backgroundColor: 'rgba(94,184,201,0.15)',
         borderWidth: 2,
-        pointBackgroundColor: '#16a34a',
+        pointBackgroundColor: '#5eb8c9',
         pointRadius: 4,
-        tension: 0.4,
+        tension: 0.35,
         fill: true,
       },
     ],
@@ -90,13 +92,15 @@ export default function AdminStatsTab({ stats, loading }) {
 
   const topJobsData = stats.topJobs?.length
     ? {
-        labels: stats.topJobs.map((j) => (j.label.length > 30 ? `${j.label.substring(0, 30)}...` : j.label)),
+        labels: stats.topJobs.map((j) =>
+          j.label.length > 28 ? `${j.label.substring(0, 28)}…` : j.label
+        ),
         datasets: [
           {
-            label: 'Times Saved',
+            label: 'Times saved',
             data: stats.topJobs.map((j) => j.count),
-            backgroundColor: '#076682',
-            borderRadius: 6,
+            backgroundColor: '#0a849e',
+            borderRadius: 8,
             borderSkipped: false,
           },
         ],
@@ -104,31 +108,66 @@ export default function AdminStatsTab({ stats, loading }) {
     : null;
 
   return (
-    <>
-      <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatCard label="Total Jobs" value={stats.totalJobs} color="#076682" />
-        <StatCard label="Total Users" value={stats.totalUsers} color="#16a34a" />
-        <StatCard label="Applications" value={stats.totalApplications} color="#5eb8c9" />
-        <StatCard label="Banned Users" value={stats.bannedUsers} color="#dc2626" />
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+        <AdminKpiCard
+          highlight
+          label="Total jobs"
+          value={stats.totalJobs}
+          hint={`+${stats.recentJobs ?? 0} this week`}
+        />
+        <AdminKpiCard label="Applicants" value={stats.totalUsers} hint="Registered accounts" />
+        <AdminKpiCard
+          label="Tracked applications"
+          value={stats.totalApplications}
+          hint={`${appliedCount} applied · ${interviewingCount} interviewing`}
+        />
+        <AdminKpiCard
+          label="Offers / rejected"
+          value={`${offeredCount} / ${countByStatus(stats.applicationsByStatus, ['rejected'])}`}
+          hint={`${stats.bannedUsers ?? 0} banned users`}
+        />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <ChartCard title="Jobs Added Per Day (Last 7 Days)">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <AdminChartCard
+          className="xl:col-span-7"
+          title="New jobs"
+          subtitle="Last 7 days by posting date"
+        >
           <Bar data={jobsBarData} options={baseOptions} />
-        </ChartCard>
+        </AdminChartCard>
 
-        <ChartCard title="New Users Per Day (Last 7 Days)">
+        <div className="xl:col-span-5">
+          <ApplicationsStatusCard applicationsByStatus={stats.applicationsByStatus} />
+        </div>
+
+        <AdminChartCard
+          className="xl:col-span-5"
+          title="New users"
+          subtitle="Daily registrations"
+        >
           <Line data={usersLineData} options={baseOptions} />
-        </ChartCard>
+        </AdminChartCard>
 
-        <ApplicationsStatusCard applicationsByStatus={stats.applicationsByStatus} />
-
-        {topJobsData && (
-          <ChartCard title="Top 5 Most Saved Jobs">
+        {topJobsData ? (
+          <AdminChartCard
+            className="xl:col-span-7"
+            title="Most saved listings"
+            subtitle="What job seekers bookmark most"
+          >
             <Bar data={topJobsData} options={horizontalOptions} />
-          </ChartCard>
+          </AdminChartCard>
+        ) : (
+          <AdminChartCard
+            className="xl:col-span-7"
+            title="Most saved listings"
+            subtitle="No saves yet"
+          >
+            <p className="text-sm text-text-muted">Saves will appear here once users use the tracker.</p>
+          </AdminChartCard>
         )}
       </div>
-    </>
+    </div>
   );
 }

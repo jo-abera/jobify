@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import JobPagination from '../JobPagination';
 import { formatDate } from '../../utils/formatDate';
 import { normalizeJobDescriptionText } from '../../utils/jobDescription';
@@ -212,12 +211,14 @@ export default function AdminJobsTab({ jobs, loading, onDelete }) {
                   </div>
 
                   <div className="flex shrink-0 flex-wrap gap-2 lg:flex-col lg:items-stretch">
-                    <Link
-                      to={`/jobs/${job.id}`}
+                    <a
+                      href={job.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="rounded-xl border border-border bg-bg-secondary px-4 py-2 text-center text-sm font-medium text-text-primary transition-colors hover:bg-bg-hover"
                     >
-                      View listing
-                    </Link>
+                      Open listing
+                    </a>
                     <button
                       type="button"
                       onClick={() => onDelete(job.id)}

@@ -238,6 +238,23 @@ body {
       background-image: none;
     }
   }
+
+  .admin-studio {
+    background-color: var(--color-bg-primary);
+  }
+
+  :root.light .admin-studio {
+    background: linear-gradient(145deg, #f5fafb 0%, #eef6f8 42%, #eef0ff 100%);
+  }
+
+  :root:not(.light) .admin-studio {
+    background: linear-gradient(165deg, #0e1218 0%, #111827 55%, #0e1218 100%);
+  }
+
+  .admin-kpi-highlight {
+    background: linear-gradient(135deg, #076682 0%, #0a849e 52%, #5eb8c9 100%);
+    color: #fff;
+  }
 }
 
 /* @react-oauth/google iframe sizing for full-width button on auth pages */

@@ -27,7 +27,7 @@ export function NavbarNav({ pathname, user }) {
       { to: '/login', label: 'Login' },
     ];
   } else if (isAdminUser(user)) {
-    links = [{ to: '/admin', label: 'Admin' }];
+    links = [];
   } else {
     links = [
       { to: '/jobs', label: 'Jobs' },

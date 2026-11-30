@@ -33,7 +33,7 @@ import AdminStatsTab from '../../components/admin/AdminStatsTab'
 import AdminJobsTab from '../../components/admin/AdminJobsTab'
 import AdminUsersTab from '../../components/admin/AdminUsersTab'
 import AdminScraperTab from '../../components/admin/AdminScraperTab'
-import { AdminLayoutFrame, AdminStudioHeader } from '../../components/admin/AdminShell'
+import AdminLayout from '../../components/admin/AdminLayout'
 
 ChartJS.register(
   CategoryScale,
@@ -166,13 +166,8 @@ export default function AdminDashboard() {
   )
 
   return (
-    <div>
-      <AdminStudioHeader />
-      <div className="mx-auto max-w-6xl px-4 py-8">
-        <AdminLayoutFrame tab={tab} setTab={setTab}>
-          {tabPanel}
-        </AdminLayoutFrame>
-      </div>
-    </div>
+    <AdminLayout tab={tab} setTab={setTab}>
+      {tabPanel}
+    </AdminLayout>
   )
 }
