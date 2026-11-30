@@ -1,20 +1,14 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { isAdminUser } from '../../utils/authPaths';
 
 const APPLICANT_AUTH_LINKS = [
   { to: '/tracker', label: 'Tracker' },
-  { to: '/profile?tab=resume', label: 'Resume', profileResume: true },
+  { to: '/resume', label: 'Resume' },
 ];
 
 export function NavbarNav({ pathname, user }) {
-  const { search } = useLocation();
-  const profileTab = new URLSearchParams(search).get('tab');
-
-  const isActive = (to, profileResume) => {
+  const isActive = (to) => {
     if (to === '/') return pathname === '/';
-    if (profileResume) {
-      return pathname === '/profile' && profileTab === 'resume';
-    }
     return pathname === to || pathname.startsWith(`${to}/`);
   };
 
@@ -38,11 +32,11 @@ export function NavbarNav({ pathname, user }) {
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:gap-x-6 md:flex-nowrap">
-      {links.map(({ to, label, profileResume }) => (
+      {links.map(({ to, label }) => (
         <Link
           key={to}
           to={to}
-          className={`nav-link${isActive(to, profileResume) ? ' nav-link-active' : ''}`}
+          className={`nav-link${isActive(to) ? ' nav-link-active' : ''}`}
         >
           {label}
         </Link>

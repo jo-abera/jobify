@@ -3,9 +3,9 @@
  *
  * Tab layout:
  * 1) Career Profile (identity/contact/skills/avatar)
- * 2) Resume (AI matching against tracker jobs)
- * 3) Job Preferences (types, work modes, salary range)
- * 4) Account Security (change password + delete account)
+ * 2) Job Preferences (types, work modes, salary range)
+ * 3) Account Security (change password + delete account)
+ * Resume tab: upload and version history. AI scoring lives at /resume.
  */
 
 import { useEffect, useMemo, useState } from 'react'
@@ -27,8 +27,8 @@ import {
 } from '../components/profile/ProfileShell'
 import { isAdminUser } from '../utils/authPaths'
 import ProfileAvatarField from '../components/profile/ProfileAvatarField'
-import ProfileResumePanel from '../components/profile/ProfileResumePanel'
 import ProfileCompletionIndicator from '../components/profile/ProfileCompletionIndicator'
+import ProfileResumePanel from '../components/profile/ProfileResumePanel'
 
 const JOB_TYPES = ['Full-time', 'Part-time', 'Internship', 'Contract']
 const WORK_MODES = ['Remote', 'On-site', 'Hybrid']
@@ -311,7 +311,7 @@ export default function Profile() {
             description={
               isAdmin
                 ? 'Name, avatar, and password — applicant profile and resume tools are not used for admin accounts.'
-                : 'Career details, resume matching, job preferences, and account security.'
+                : 'Career details, resume files, job preferences, and account security.'
             }
           />
         </div>
@@ -543,7 +543,7 @@ export default function Profile() {
 
       {!isAdmin && activeTab === 'resume' && (
         <section className="rounded-card border border-border bg-bg-card p-6">
-          <ProfileResumePanel />
+          <ProfileResumePanel showScoring={false} />
         </section>
       )}
 
