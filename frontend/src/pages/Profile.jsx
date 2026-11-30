@@ -20,13 +20,25 @@ import {
 import { useAuth } from '../context/AuthContext'
 import PasswordInput from '../components/PasswordInput'
 import SectionHeading from '../components/SectionHeading'
-import { ProfileLayoutFrame, PROFILE_TAB_IDS } from '../components/profile/ProfileShell'
+import {
+  ProfileLayoutFrame,
+  PROFILE_TAB_IDS,
+  ADMIN_TABS,
+} from '../components/profile/ProfileShell'
+import { isAdminUser } from '../utils/authPaths'
 import ProfileAvatarField from '../components/profile/ProfileAvatarField'
 import ProfileResumePanel from '../components/profile/ProfileResumePanel'
 import ProfileCompletionIndicator from '../components/profile/ProfileCompletionIndicator'
 
 const JOB_TYPES = ['Full-time', 'Part-time', 'Internship', 'Contract']
 const WORK_MODES = ['Remote', 'On-site', 'Hybrid']
+
+function resolveProfileTab(tab, isAdmin) {
+  if (isAdmin) {
+    return tab === 'security' ? 'security' : 'account'
+  }
+  return PROFILE_TAB_IDS.includes(tab) ? tab : 'career'
+}
 
 function toStringArray(value) {
   if (!Array.isArray(value)) return []
@@ -37,9 +49,9 @@ export default function Profile() {
   const { user, login, logout } = useAuth()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const isAdmin = isAdminUser(user)
   const tabFromUrl = searchParams.get('tab')
-  const initialTab = PROFILE_TAB_IDS.includes(tabFromUrl) ? tabFromUrl : 'career'
-  const [activeTab, setActiveTab] = useState(initialTab)
+  const [activeTab, setActiveTab] = useState(() => resolveProfileTab(tabFromUrl, isAdmin))
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -74,13 +86,19 @@ export default function Profile() {
 
   useEffect(() => {
     const t = searchParams.get('tab')
-    if (t && PROFILE_TAB_IDS.includes(t)) {
-      setActiveTab(t)
-    }
-  }, [searchParams])
+    setActiveTab(resolveProfileTab(t, isAdmin))
+  }, [searchParams, isAdmin])
 
   const handleTabChange = (tab) => {
     setActiveTab(tab)
+    if (isAdmin) {
+      if (tab === 'account') {
+        setSearchParams({}, { replace: true })
+      } else {
+        setSearchParams({ tab }, { replace: true })
+      }
+      return
+    }
     if (tab === 'career') {
       setSearchParams({}, { replace: true })
     } else {
@@ -132,19 +150,22 @@ export default function Profile() {
     setError('')
     setMessage('')
     try {
-      const res = await updateProfile({
-        avatar: career.avatar,
-        name: career.name,
-        location: career.location,
-        phone: career.phone,
-        bio: career.bio,
-        githubUrl: career.githubUrl,
-        linkedinUrl: career.linkedinUrl,
-        portfolioUrl: career.portfolioUrl,
-        skills: career.skills
-      })
+      const payload = isAdmin
+        ? { avatar: career.avatar, name: career.name }
+        : {
+            avatar: career.avatar,
+            name: career.name,
+            location: career.location,
+            phone: career.phone,
+            bio: career.bio,
+            githubUrl: career.githubUrl,
+            linkedinUrl: career.linkedinUrl,
+            portfolioUrl: career.portfolioUrl,
+            skills: career.skills,
+          }
+      const res = await updateProfile(payload)
       syncAuthUser(res.data.data.user)
-      setMessage('Career profile saved.')
+      setMessage(isAdmin ? 'Account saved.' : 'Career profile saved.')
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to save profile.')
     } finally {
@@ -286,21 +307,82 @@ export default function Profile() {
             headingTag="h1"
             className="mb-0"
             overline="Your account"
-            title="Profile & settings"
-            description="Career details, resume matching, job preferences, and account security."
+            title={isAdmin ? 'Admin account' : 'Profile & settings'}
+            description={
+              isAdmin
+                ? 'Name, avatar, and password — applicant profile and resume tools are not used for admin accounts.'
+                : 'Career details, resume matching, job preferences, and account security.'
+            }
           />
         </div>
       </section>
 
       <div className="mx-auto max-w-4xl px-4 py-8">
-      {user && activeTab === 'career' ? (
+      {user && !isAdmin && activeTab === 'career' ? (
         <ProfileCompletionIndicator user={user} onGoToSection={handleGoToSection} />
       ) : null}
-      <ProfileLayoutFrame activeTab={activeTab} setActiveTab={handleTabChange}>
+      <ProfileLayoutFrame
+        activeTab={activeTab}
+        setActiveTab={handleTabChange}
+        tabs={isAdmin ? ADMIN_TABS : undefined}
+      >
       {message && <p className="mb-4 text-sm text-green-600 dark:text-green-400">{message}</p>}
       {error && <p className="mb-4 text-sm text-red-300">{error}</p>}
 
-      {activeTab === 'career' && (
+      {isAdmin && activeTab === 'account' && (
+        <form
+          onSubmit={handleCareerSave}
+          className="bg-bg-card border border-border rounded-card p-6 space-y-4"
+        >
+          <h2 className="text-lg font-semibold text-text-primary">Account</h2>
+          <p className="text-text-muted text-sm">
+            Basic details for your admin sign-in. Job seeker fields such as skills and resume are not
+            required.
+          </p>
+
+          <fieldset className="min-w-0">
+            <legend className="mb-3 block text-sm font-medium text-text-secondary">Profile photo</legend>
+            <ProfileAvatarField
+              avatar={career.avatar}
+              name={career.name}
+              uploading={avatarUploading}
+              disabled={loading}
+              onUpload={handleAvatarUpload}
+              onClear={() => setCareer((prev) => ({ ...prev, avatar: '' }))}
+              onAvatarUrlChange={(url) => setCareer((prev) => ({ ...prev, avatar: url }))}
+            />
+          </fieldset>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm text-text-secondary mb-1">Full name</label>
+              <input
+                value={career.name}
+                onChange={(e) => setCareer((prev) => ({ ...prev, name: e.target.value }))}
+                className="w-full bg-bg-secondary border border-border rounded-lg px-3 py-2 text-text-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-text-secondary mb-1">Email</label>
+              <input
+                value={career.email}
+                disabled
+                className="w-full bg-bg-secondary border border-border rounded-lg px-3 py-2 text-text-muted cursor-not-allowed"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="btn-brand rounded-xl px-6 py-2.5 font-semibold text-white disabled:opacity-50"
+          >
+            Save account
+          </button>
+        </form>
+      )}
+
+      {!isAdmin && activeTab === 'career' && (
         <form
           id="profile-basics"
           onSubmit={handleCareerSave}
@@ -459,13 +541,13 @@ export default function Profile() {
         </form>
       )}
 
-      {activeTab === 'resume' && (
+      {!isAdmin && activeTab === 'resume' && (
         <section className="rounded-card border border-border bg-bg-card p-6">
           <ProfileResumePanel />
         </section>
       )}
 
-      {activeTab === 'preferences' && (
+      {!isAdmin && activeTab === 'preferences' && (
         <form onSubmit={handlePreferencesSave} className="bg-bg-card border border-border rounded-card p-6 space-y-5">
           <h2 className="text-lg font-semibold text-text-primary">Job Preferences</h2>
 

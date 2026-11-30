@@ -7,11 +7,19 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import ThemeToggle from './ThemeToggle'
 import { NavbarNav } from './nav/NavbarNav'
+import AvatarImage from './AvatarImage'
 import { getProfileWarnings } from '../utils/profileCompletion'
+import { isAdminUser } from '../utils/authPaths'
 
 function UserMenu({ user, pathname, menuRef, menuOpen, setMenuOpen, onLogout }) {
   const navActive = (to) => pathname === to || pathname.startsWith(`${to}/`)
   const warnings = getProfileWarnings(user)
+  const [avatarBroken, setAvatarBroken] = useState(false)
+  const showAvatarImg = Boolean(user.avatar) && !avatarBroken
+
+  useEffect(() => {
+    setAvatarBroken(false)
+  }, [user.avatar])
 
   const getInitials = (name) => {
     if (!name) return 'U'
@@ -39,11 +47,13 @@ function UserMenu({ user, pathname, menuRef, menuOpen, setMenuOpen, onLogout }) 
             title="Complete your profile"
           />
         ) : null}
-        {user.avatar ? (
-          <img
+        {showAvatarImg ? (
+          <AvatarImage
             src={user.avatar}
             alt=""
+            size={128}
             className="h-8 w-8 rounded-full border border-border object-cover"
+            onFailed={() => setAvatarBroken(true)}
           />
         ) : (
           <span className="flex h-8 w-8 items-center justify-center rounded-full border border-blue-primary/40 bg-blue-primary/20 text-xs font-semibold text-blue-text">
@@ -166,7 +176,7 @@ export default function Navbar() {
         {/* Mobile: logo + actions on row 1, nav links on row 2 (avoids squeezing links off-screen). */}
         <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-2 py-2 md:grid-cols-[1fr_auto_1fr] md:h-14 md:gap-2 md:py-0">
           <Link
-            to="/"
+            to={user && isAdminUser(user) ? '/admin' : '/'}
             className="col-start-1 row-start-1 shrink-0 text-xl font-bold tracking-tight text-blue-text"
           >
             Jobify

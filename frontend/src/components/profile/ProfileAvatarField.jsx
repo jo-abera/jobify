@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useId, useState, useEffect } from 'react';
+import AvatarImage from '../AvatarImage';
 
 const ACCEPT = 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp';
 
@@ -41,7 +42,12 @@ export default function ProfileAvatarField({
 }) {
   const inputId = useId();
   const [dragOver, setDragOver] = useState(false);
+  const [avatarBroken, setAvatarBroken] = useState(false);
   const initials = avatarInitials(name);
+
+  useEffect(() => {
+    setAvatarBroken(false);
+  }, [avatar]);
 
   const pickFile = (files) => {
     const file = files?.[0];
@@ -91,8 +97,14 @@ export default function ProfileAvatarField({
             title="Choose a photo"
           >
             <span className="relative block h-24 w-24 overflow-hidden rounded-full ring-2 ring-blue-primary/20 ring-offset-2 ring-offset-bg-card sm:h-28 sm:w-28">
-              {avatar ? (
-                <img src={avatar} alt="" className="h-full w-full object-cover" />
+              {avatar && !avatarBroken ? (
+                <AvatarImage
+                  src={avatar}
+                  alt=""
+                  size={256}
+                  className="h-full w-full object-cover"
+                  onFailed={() => setAvatarBroken(true)}
+                />
               ) : (
                 <span className="flex h-full w-full items-center justify-center bg-gradient-to-b from-blue-light to-bg-secondary">
                   {initials ? (

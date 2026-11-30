@@ -1,4 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="8" fill="#2563eb"/>
-  <text x="16" y="22" text-anchor="middle" fill="white" font-size="14" font-family="system-ui" font-weight="bold">J</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" role="img" aria-label="Jobify">
+  <defs>
+    <linearGradient id="jobify-bg" x1="5" y1="3" x2="27" y2="29" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5eb8c9"/>
+      <stop offset="0.52" stop-color="#076682"/>
+      <stop offset="1" stop-color="#044652"/>
+    </linearGradient>
+    <linearGradient id="jobify-shine" x1="8" y1="6" x2="20" y2="18" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="9" fill="url(#jobify-bg)"/>
+  <rect x="1.25" y="1.25" width="29.5" height="29.5" rx="8" fill="url(#jobify-shine)"/>
+  <path
+    fill="#f5fafb"
+    d="M21.1 8.85a1.1 1.1 0 0 0-1.1-1.1h-5.4a1.1 1.1 0 1 0 0 2.2h4.3v9.55a3.85 3.85 0 1 1-7.7 0 1.1 1.1 0 1 0-2.2 0 6.05 6.05 0 1 0 12.1 0V9.95h-.5v-.1Z"
+  />
 </svg>

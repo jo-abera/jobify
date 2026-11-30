@@ -30,6 +30,7 @@ router.post(
   handleAvatarUpload,
   authController.uploadAvatar,
 );
+router.get("/avatar/preview", protect, authController.serveAvatarPreview);
 router.delete("/delete-account", protect, authController.deleteAccount);
 
 if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {

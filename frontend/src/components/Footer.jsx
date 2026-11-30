@@ -3,6 +3,7 @@
  */
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { isAdminUser } from '../utils/authPaths';
 
 const year = new Date().getFullYear();
 
@@ -27,6 +28,7 @@ function FooterHeading({ children }) {
 
 export default function Footer() {
   const { user } = useAuth();
+  const isAdmin = isAdminUser(user);
 
   return (
     <footer className="site-footer mt-auto border-t border-border">
@@ -37,30 +39,39 @@ export default function Footer() {
               Jobify
             </Link>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-text-secondary">
-              Browse open roles, keep your pipeline organized, and get AI feedback on your resume — all in one
-              place.
+              {isAdmin
+                ? 'Platform administration for Jobify — jobs, users, and scraper controls.'
+                : 'Browse open roles, keep your pipeline organized, and get AI feedback on your resume — all in one place.'}
             </p>
           </div>
 
           <div className="lg:col-span-3">
             <FooterHeading>Explore</FooterHeading>
             <ul className="space-y-2.5">
-              <li>
-                <FooterLink to="/jobs">Browse jobs</FooterLink>
-              </li>
-              {user && (
+              {isAdmin ? (
+                <li>
+                  <FooterLink to="/admin">Admin dashboard</FooterLink>
+                </li>
+              ) : (
                 <>
                   <li>
-                    <FooterLink to="/tracker">Application tracker</FooterLink>
+                    <FooterLink to="/jobs">Browse jobs</FooterLink>
                   </li>
+                  {user && (
+                    <>
+                      <li>
+                        <FooterLink to="/tracker">Application tracker</FooterLink>
+                      </li>
+                      <li>
+                        <FooterLink to="/profile?tab=resume">Resume scoring</FooterLink>
+                      </li>
+                    </>
+                  )}
                   <li>
-                    <FooterLink to="/profile?tab=resume">Resume scoring</FooterLink>
+                    <FooterLink to="/">Search from home</FooterLink>
                   </li>
                 </>
               )}
-              <li>
-                <FooterLink to="/">Search from home</FooterLink>
-              </li>
             </ul>
           </div>
 

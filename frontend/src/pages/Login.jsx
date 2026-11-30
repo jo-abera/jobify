@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { parseAuthResponse } from '../utils/authResponse';
 import GoogleOAuthButton from '../components/GoogleOAuthButton';
 import PasswordInput from '../components/PasswordInput';
+import { homePathForUser } from '../utils/authPaths';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -40,7 +41,7 @@ export default function Login() {
       const res = await loginApi({ email, password });
       const { user, token } = parseAuthResponse(res);
       login(user, token);
-      navigate('/tracker');
+      navigate(homePathForUser(user));
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed');
     } finally {

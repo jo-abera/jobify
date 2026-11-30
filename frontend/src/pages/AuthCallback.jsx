@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getMe } from '../api/auth.api';
 import { parseMeResponse } from '../utils/authResponse';
+import { homePathForUser } from '../utils/authPaths';
 
 export default function AuthCallback() {
   const navigate = useNavigate();
@@ -28,7 +29,7 @@ export default function AuthCallback() {
         .then((res) => {
           const user = parseMeResponse(res);
           login(user, token);
-          navigate('/jobs');
+          navigate(homePathForUser(user));
         })
         .catch(() => navigate('/login'));
     } else {
