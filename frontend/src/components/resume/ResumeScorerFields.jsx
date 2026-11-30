@@ -11,7 +11,9 @@ export function ModeToggle({ inputMode, setInputMode, onClearError, hasSavedResu
   ];
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div
+      className={`grid w-full max-w-2xl gap-2 ${hasSavedResume ? 'grid-cols-3' : 'grid-cols-2'}`}
+    >
       {modes.map(({ id, label }) => (
         <button
           key={id}
@@ -20,7 +22,7 @@ export function ModeToggle({ inputMode, setInputMode, onClearError, hasSavedResu
             setInputMode(id);
             onClearError?.();
           }}
-          className={`rounded-full px-4 py-2 text-sm font-medium transition-all ${
+          className={`min-w-0 rounded-full px-2 py-2 text-center text-sm font-medium leading-tight transition-all sm:px-3 ${
             inputMode === id
               ? 'border border-blue-primary/25 bg-blue-light text-blue-text'
               : 'border border-border text-text-secondary hover:bg-bg-hover'
@@ -113,7 +115,9 @@ export function JobModeToggle({
   ];
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div
+      className={`grid w-full gap-2 ${hasSavedJobs ? 'grid-cols-2' : 'grid-cols-1'}`}
+    >
       {modes.map(({ id, label }) => (
         <button
           key={id}
@@ -122,7 +126,7 @@ export function JobModeToggle({
             setJobInputMode(id);
             onClearError?.();
           }}
-          className={`rounded-full px-4 py-2 text-sm font-medium transition-all ${
+          className={`min-w-0 rounded-full px-2 py-2 text-center text-sm font-medium leading-tight transition-all sm:px-3 ${
             jobInputMode === id
               ? 'border border-blue-primary/25 bg-blue-light text-blue-text'
               : 'border border-border text-text-secondary hover:bg-bg-hover'
