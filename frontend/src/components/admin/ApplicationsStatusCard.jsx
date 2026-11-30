@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Doughnut } from 'react-chartjs-2';
 import { useTheme } from '../../context/ThemeContext';
 import { getChartTooltipTheme } from '../../utils/chartTheme';
+import { AdminChartCard } from './AdminLayout';
 
 const statusColors = {
   saved: '#8b8f9a',
@@ -59,7 +60,13 @@ export default function ApplicationsStatusCard({ applicationsByStatus }) {
     };
   }, [theme]);
 
-  if (!applicationsByStatus?.length) return null;
+  if (!applicationsByStatus?.length) {
+    return (
+      <AdminChartCard title="Pipeline" subtitle="Tracker status mix">
+        <p className="text-sm text-text-muted">No tracked applications yet.</p>
+      </AdminChartCard>
+    );
+  }
 
   const rows = [...applicationsByStatus].sort(
     (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)
@@ -79,9 +86,7 @@ export default function ApplicationsStatusCard({ applicationsByStatus }) {
   };
 
   return (
-    <div className="rounded-xl border border-border bg-bg-card p-5">
-      <h3 className="mb-4 text-sm font-medium text-text-secondary">Applications by status</h3>
-
+    <AdminChartCard title="Pipeline" subtitle="Tracker status mix" className="h-full">
       <div className="flex flex-col gap-6 md:flex-row md:items-center">
         <div className="relative mx-auto w-full max-w-[11rem] shrink-0 md:mx-0">
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -124,6 +129,6 @@ export default function ApplicationsStatusCard({ applicationsByStatus }) {
           })}
         </ul>
       </div>
-    </div>
+    </AdminChartCard>
   );
 }

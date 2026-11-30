@@ -80,8 +80,8 @@ export default function AdminScraperTab({ onRun }) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <div className="rounded-xl border border-border bg-bg-card p-6 text-center sm:text-left">
+    <div className="mx-auto grid max-w-4xl gap-4 lg:grid-cols-2">
+      <div className="rounded-2xl border border-border bg-bg-card p-6 shadow-sm text-center sm:text-left lg:col-span-2">
         <h2 className="text-lg font-semibold text-text-primary">Job scraper</h2>
         <p className="mt-2 text-sm text-text-secondary">
           Start a background scrape; new jobs usually show up within a few minutes. The server also
@@ -100,7 +100,7 @@ export default function AdminScraperTab({ onRun }) {
         )}
       </div>
 
-      <details className="rounded-xl border border-border bg-bg-secondary/40 px-5 py-4">
+      <details className="rounded-2xl border border-border bg-bg-card px-5 py-4 shadow-sm lg:col-span-2">
         <summary className="cursor-pointer text-sm font-medium text-text-primary">
           Telegram sources ({SCRAPER_CHANNELS.length})
         </summary>
