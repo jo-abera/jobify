@@ -54,7 +54,7 @@ export function computeProfileCompletion(user) {
       id: 'resume',
       label: 'Resume',
       complete: isResumeSectionComplete(user),
-      hint: 'Upload your resume on the Resume tab.',
+      hint: 'Upload your resume on Profile → Resume or the Resume page.',
     },
     {
       id: 'skills',
@@ -84,7 +84,7 @@ export function getProfileWarnings(user) {
       id: 'no-resume',
       message: 'No resume uploaded.',
       detail: 'Upload a resume to use Apply with Resume and better match scores.',
-      to: '/profile?tab=resume',
+      to: '/resume',
       cta: 'Upload resume',
     });
   }

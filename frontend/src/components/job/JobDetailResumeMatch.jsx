@@ -7,6 +7,7 @@ const ACCEPT =
 
 export default function JobDetailResumeMatch({
   user,
+  hasSavedResume,
   inputMode,
   setInputMode,
   resumeText,
@@ -32,7 +33,7 @@ export default function JobDetailResumeMatch({
       <div>
         <h2 className="text-lg font-semibold text-text-primary">AI Resume Match</h2>
         <p className="mt-1 text-sm text-text-muted">
-          Upload your resume or paste text to see how well you match this role.
+          Score your saved resume, upload a file, or paste text to see how well you match this role.
         </p>
       </div>
 
@@ -43,14 +44,34 @@ export default function JobDetailResumeMatch({
         className={embedded ? 'shrink-0' : ''}
       />
 
-      <div className="flex w-fit gap-1 rounded-lg border border-border bg-bg-secondary p-1">
+      <div
+        className={`grid w-full gap-1 rounded-lg border border-border bg-bg-secondary p-1 ${
+          hasSavedResume ? 'grid-cols-3' : 'grid-cols-2'
+        }`}
+      >
+        {hasSavedResume ? (
+          <button
+            type="button"
+            onClick={() => {
+              setInputMode('saved');
+              setScoreError('');
+            }}
+            className={`min-w-0 rounded-md px-1.5 py-1.5 text-center text-xs font-medium leading-tight transition-colors sm:px-2 sm:text-sm ${
+              inputMode === 'saved'
+                ? 'border border-blue-primary/25 bg-blue-light text-blue-text'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            Saved resume
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={() => {
             setInputMode('upload');
             setScoreError('');
           }}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+          className={`min-w-0 rounded-md px-1.5 py-1.5 text-center text-xs font-medium leading-tight transition-colors sm:px-2 sm:text-sm ${
             inputMode === 'upload'
               ? 'border border-blue-primary/25 bg-blue-light text-blue-text'
               : 'text-text-secondary hover:text-text-primary'
@@ -64,7 +85,7 @@ export default function JobDetailResumeMatch({
             setInputMode('paste');
             setScoreError('');
           }}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+          className={`min-w-0 rounded-md px-1.5 py-1.5 text-center text-xs font-medium leading-tight transition-colors sm:px-2 sm:text-sm ${
             inputMode === 'paste'
               ? 'border border-blue-primary/25 bg-blue-light text-blue-text'
               : 'text-text-secondary hover:text-text-primary'
@@ -74,7 +95,13 @@ export default function JobDetailResumeMatch({
         </button>
       </div>
 
-      {inputMode === 'upload' ? (
+      {inputMode === 'saved' ? (
+        <p className="rounded-xl border border-border bg-bg-primary px-4 py-3 text-sm text-text-secondary">
+          Uses your{' '}
+          <strong className="font-medium text-text-primary">current resume</strong> on Jobify. Switch
+          to upload or paste to score a different version for this role only.
+        </p>
+      ) : inputMode === 'upload' ? (
         <div className={embedded ? 'flex min-h-0 flex-1 flex-col' : undefined}>
           <FileDropZone
             accept={ACCEPT}

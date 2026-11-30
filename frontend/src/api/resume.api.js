@@ -10,14 +10,22 @@ import api from './axios';
 export const scoreResume = (data) => api.post('/api/resume/score', data);
 
 /**
+ * Target job for scoring: platform job id and/or pasted description.
+ * @typedef {{ jobId?: string, jobDescription?: string }} ResumeScoreJobTarget
+ */
+
+/**
  * Score uploaded resume file — POST /api/resume/score-file (multipart).
- * @param {string} jobId - Target job to compare against
+ * @param {ResumeScoreJobTarget} jobTarget
  * @param {File} file - PDF, DOCX, or TXT
  */
-export const scoreResumeFile = (jobId, file) => {
+export const scoreResumeFile = (jobTarget, file) => {
   const formData = new FormData();
   formData.append('resumeFile', file);
-  formData.append('jobId', jobId);
+  if (jobTarget?.jobId) formData.append('jobId', jobTarget.jobId);
+  if (jobTarget?.jobDescription?.trim()) {
+    formData.append('jobDescription', jobTarget.jobDescription.trim());
+  }
   return api.post('/api/resume/score-file', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
@@ -35,8 +43,8 @@ export const uploadCurrentResume = (file) => {
 export const deleteCurrentResume = () => api.delete('/api/resume/current');
 
 /** Score the saved profile resume against a job (no re-upload). */
-export const scoreStoredResume = (jobId) =>
-  api.post('/api/resume/score-stored', { jobId });
+export const scoreStoredResume = (jobTarget) =>
+  api.post('/api/resume/score-stored', jobTarget);
 
 /** Fetch current resume bytes (JWT). disposition: inline | attachment */
 export async function fetchCurrentResumeFile(disposition = 'inline') {

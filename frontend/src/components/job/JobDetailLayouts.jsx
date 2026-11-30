@@ -27,7 +27,7 @@ export function SplitJobDetailLayout({ job, user, saved, saving, onSave, resumeM
       </div>
 
       {resumeMatch ? (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:items-stretch">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] lg:items-stretch">
           <JobDescriptionPanel job={job} />
           <aside className="flex h-full min-h-0">
             <div className="flex h-full w-full min-h-full flex-col rounded-card border border-border bg-bg-card p-6">

@@ -27,7 +27,7 @@ export default function SavedResumePdfPreview({
         className={`rounded-xl border border-dashed border-border bg-bg-primary px-4 py-5 text-sm text-text-muted ${className}`}
       >
         No resume on file.{' '}
-        <Link to="/profile?tab=resume" className="font-medium text-blue-text hover:underline">
+        <Link to="/resume" className="font-medium text-blue-text hover:underline">
           Add one in Profile
         </Link>
       </div>
@@ -43,7 +43,7 @@ export default function SavedResumePdfPreview({
         <p className="font-medium text-text-primary">{user.resumeFileName}</p>
         <p className="mt-1">
           PDF preview is not available for this format.{' '}
-          <Link to="/profile?tab=resume" className="text-blue-text hover:underline">
+          <Link to="/resume" className="text-blue-text hover:underline">
             Open in Profile
           </Link>
         </p>

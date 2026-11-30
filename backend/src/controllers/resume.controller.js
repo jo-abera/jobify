@@ -61,25 +61,55 @@ function sendResumeBuffer(res, buffer, fileName, mimeType, disposition) {
   res.send(buffer);
 }
 
-async function scoreResumeForJob(resumeText, jobId) {
-  const job = await prisma.job.findUnique({ where: { id: jobId } });
-  if (!job) {
-    const err = new Error("Job not found");
-    err.statusCode = 404;
-    throw err;
+const MIN_JOB_DESCRIPTION_CHARS = 80;
+
+async function resolveJobDescription(jobId, jobDescription) {
+  const pasted =
+    typeof jobDescription === "string" ? jobDescription.trim() : "";
+  if (pasted) {
+    if (pasted.length < MIN_JOB_DESCRIPTION_CHARS) {
+      const err = new Error(
+        "Job description is too short. Paste the full posting (at least 80 characters).",
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+    return pasted;
   }
-  return scoreResume(resumeText, job.description);
+  if (jobId) {
+    const job = await prisma.job.findUnique({ where: { id: jobId } });
+    if (!job) {
+      const err = new Error("Job not found");
+      err.statusCode = 404;
+      throw err;
+    }
+    return job.description;
+  }
+  const err = new Error(
+    "Provide jobId (saved tracker job) or jobDescription (pasted posting).",
+  );
+  err.statusCode = 400;
+  throw err;
 }
 
-/** Score resume text from JSON body { resume, jobId }. */
+async function scoreResumeAgainstTarget(resumeText, jobId, jobDescription) {
+  const description = await resolveJobDescription(jobId, jobDescription);
+  return scoreResume(resumeText, description);
+}
+
+/** Score resume text from JSON body { resume, jobId? | jobDescription? }. */
 
 exports.score = async (req, res) => {
   try {
-    const { resume, jobId } = req.body || {};
-    if (!resume?.trim() || !jobId) {
-      return res.status(400).json({ message: "Resume and jobId are required" });
+    const { resume, jobId, jobDescription } = req.body || {};
+    if (!resume?.trim()) {
+      return res.status(400).json({ message: "Resume text is required" });
     }
-    const result = await scoreResumeForJob(resume.trim(), jobId);
+    const result = await scoreResumeAgainstTarget(
+      resume.trim(),
+      jobId,
+      jobDescription,
+    );
     res.json(result);
   } catch (err) {
     console.error(err);
@@ -95,7 +125,10 @@ exports.score = async (req, res) => {
     }
     const status = err.statusCode || 500;
     res.status(status).json({
-      message: status === 404 ? err.message : "Failed to score resume",
+      message:
+        status === 404 || status === 400
+          ? err.message
+          : "Failed to score resume",
     });
   }
 };
@@ -110,21 +143,22 @@ exports.scoreFile = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({ message: "Resume file is required" });
     }
-    const { jobId } = req.body;
-    if (!jobId) {
-      return res.status(400).json({ message: "jobId is required" });
-    }
+    const { jobId, jobDescription } = req.body || {};
     const resumeText = await extractResumeText(
       req.file.buffer,
       req.file.mimetype,
       req.file.originalname,
     );
-    const result = await scoreResumeForJob(resumeText, jobId);
+    const result = await scoreResumeAgainstTarget(
+      resumeText,
+      jobId,
+      jobDescription,
+    );
     res.json(result);
   } catch (err) {
     console.error(err);
-    if (err.statusCode === 404) {
-      return res.status(404).json({ message: err.message });
+    if (err.statusCode === 404 || err.statusCode === 400) {
+      return res.status(err.statusCode).json({ message: err.message });
     }
     if (
       err.message?.includes("extract") ||
@@ -267,10 +301,7 @@ exports.deleteCurrent = async (req, res) => {
 /** Score the user's saved resume against a job (no re-upload). */
 exports.scoreStored = async (req, res) => {
   try {
-    const { jobId } = req.body || {};
-    if (!jobId) {
-      return res.status(400).json({ message: "jobId is required" });
-    }
+    const { jobId, jobDescription } = req.body || {};
 
     const user = await prisma.user.findUnique({
       where: { id: req.user.id },
@@ -298,7 +329,11 @@ exports.scoreStored = async (req, res) => {
       user.resumeMimeType,
       user.resumeFileName,
     );
-    const result = await scoreResumeForJob(resumeText, jobId);
+    const result = await scoreResumeAgainstTarget(
+      resumeText,
+      jobId,
+      jobDescription,
+    );
     res.json(result);
   } catch (err) {
     console.error(err);

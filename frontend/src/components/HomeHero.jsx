@@ -99,7 +99,7 @@ export default function HomeHero({ search, setSearch, onSubmit, stats }) {
                 Browse all jobs →
               </Link>
               <Link
-                to="/profile?tab=resume"
+                to="/resume"
                 className="text-text-secondary hover:text-blue-text transition-colors"
               >
                 Score your resume

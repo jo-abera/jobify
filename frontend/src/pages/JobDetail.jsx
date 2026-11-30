@@ -9,7 +9,7 @@ import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getJobById } from '../api/jobs.api';
 import { saveJob, getSavedJobs } from '../api/tracker.api';
-import { scoreResume, scoreResumeFile } from '../api/resume.api';
+import { scoreResume, scoreResumeFile, scoreStoredResume } from '../api/resume.api';
 import { useAuth } from '../context/AuthContext';
 import JobDetailResumeMatch from '../components/job/JobDetailResumeMatch';
 import { SplitJobDetailLayout } from '../components/job/JobDetailLayouts';
@@ -23,6 +23,7 @@ export default function JobDetail() {
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const hasSavedResume = Boolean(user?.resumeUrl && user?.resumeFileName);
   const [inputMode, setInputMode] = useState('upload');
   const [resumeText, setResumeText] = useState('');
   const [resumeFile, setResumeFile] = useState(null);
@@ -51,6 +52,11 @@ export default function JobDetail() {
     }
   }, [user, id]);
 
+  useEffect(() => {
+    if (hasSavedResume) setInputMode('saved');
+    else setInputMode((mode) => (mode === 'saved' ? 'upload' : mode));
+  }, [hasSavedResume]);
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -64,6 +70,10 @@ export default function JobDetail() {
   };
 
   const handleScore = async () => {
+    if (inputMode === 'saved' && !hasSavedResume) {
+      setScoreError('Add a resume in Profile first, or switch to upload/paste.');
+      return;
+    }
     if (inputMode === 'upload' && !resumeFile) {
       setScoreError('Please select a file to upload.');
       return;
@@ -78,19 +88,28 @@ export default function JobDetail() {
 
     try {
       const res =
-        inputMode === 'upload'
-          ? await scoreResumeFile(id, resumeFile)
-          : await scoreResume({ resume: resumeText, jobId: id });
+        inputMode === 'saved'
+          ? await scoreStoredResume({ jobId: id })
+          : inputMode === 'upload'
+            ? await scoreResumeFile({ jobId: id }, resumeFile)
+            : await scoreResume({ resume: resumeText, jobId: id });
       setScoreResult(res.data);
     } catch (err) {
       setScoreError(
         err.response?.data?.message ||
           'Failed to score resume. Check your GROQ_API_KEY.'
       );
+    } finally {
+      setScoring(false);
     }
   };
 
-  const canScore = inputMode === 'upload' ? !!resumeFile : !!resumeText.trim();
+  const canScore =
+    inputMode === 'saved'
+      ? hasSavedResume
+      : inputMode === 'upload'
+        ? !!resumeFile
+        : !!resumeText.trim();
 
   if (loading)
     return (
@@ -119,6 +138,7 @@ export default function JobDetail() {
   const resumeMatch = user ? (
     <JobDetailResumeMatch
       user={user}
+      hasSavedResume={hasSavedResume}
       inputMode={inputMode}
       setInputMode={setInputMode}
       resumeText={resumeText}
