@@ -40,6 +40,9 @@ export function isLinksSectionComplete(user) {
  * @returns {{ percent: number, completedCount: number, sections: Array<{ id: string, label: string, complete: boolean, hint: string }> }}
  */
 export function computeProfileCompletion(user) {
+  if (!user || user.role === 'admin') {
+    return { percent: 0, completedCount: 0, total: 0, sections: [] };
+  }
   const sections = [
     {
       id: 'profile',
@@ -74,7 +77,7 @@ export function computeProfileCompletion(user) {
 
 /** Actionable banners for missing resume or incomplete career profile. */
 export function getProfileWarnings(user) {
-  if (!user) return [];
+  if (!user || user.role === 'admin') return [];
   const warnings = [];
   if (!isResumeSectionComplete(user)) {
     warnings.push({

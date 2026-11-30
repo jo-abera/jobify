@@ -12,6 +12,7 @@ const bcrypt = require("bcrypt");
 const prisma = require("../config/db");
 const Email = require("../utils/email");
 const cloudinary = require("../utils/cloudinary");
+const { sanitizeUserForClient } = require("../utils/sanitizeUser");
 const { PublicUserSelect } = require("../utils/publicUser");
 const { normalizeProfileUrl } = require("../utils/profileUrls");
 const resumeStorage = require("../utils/resumeStorage");
@@ -65,7 +66,7 @@ const signAndSend = (user, statusCode, res) => {
   res.status(statusCode).json({
     status: "success",
     token,
-    data: { user: safeUser },
+    data: { user: sanitizeUserForClient(safeUser) },
   });
 };
 
@@ -204,7 +205,7 @@ exports.getMe = async (req, res) => {
     });
     res.status(200).json({
       status: "success",
-      data: { user },
+      data: { user: sanitizeUserForClient(user) },
     });
   } catch (err) {
     console.error(err);
@@ -461,7 +462,10 @@ exports.updateProfile = async (req, res) => {
 
       select: PublicUserSelect,
     });
-    res.status(200).json({ status: "success", data: { user: updated } });
+    res.status(200).json({
+      status: "success",
+      data: { user: sanitizeUserForClient(updated) },
+    });
   } catch (err) {
     console.error("updateProfile:", err);
     if (err.code === "P2022") {
@@ -555,7 +559,10 @@ exports.updatePreferences = async (req, res) => {
       select: PublicUserSelect,
     });
 
-    res.status(200).json({ status: "success", data: { user: updated } });
+    res.status(200).json({
+      status: "success",
+      data: { user: sanitizeUserForClient(updated) },
+    });
   } catch (err) {
     console.error(err);
     console.error(err);
@@ -605,7 +612,9 @@ exports.uploadAvatar = async (req, res) => {
       select: PublicUserSelect,
     });
 
-    res.status(200).json({ status: "success", data: { user: updated } });
+    res
+      .status(200)
+      .json({ status: "success", data: { user: sanitizeUserForClient(updated) } });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to upload avatar" });
@@ -617,6 +626,50 @@ exports.uploadAvatar = async (req, res) => {
     //   message: "Failed to upload avatar.",
     //   ...(detail && { detail }),
     // });
+  }
+};
+
+/**
+ * Stream the logged-in user's avatar (optimized). Falls back when the browser
+ * cannot load res.cloudinary.com directly (connection reset, etc.).
+ */
+exports.serveAvatarPreview = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { avatar: true },
+    });
+    const stored = user?.avatar;
+    if (!stored) {
+      return res.status(404).json({ message: "No avatar" });
+    }
+
+    if (stored.startsWith("data:")) {
+      const match = stored.match(/^data:([^;]+);base64,(.+)$/);
+      if (!match) {
+        return res.status(400).json({ message: "Invalid avatar data" });
+      }
+      res.set("Content-Type", match[1]);
+      res.set("Cache-Control", "private, max-age=300");
+      return res.send(Buffer.from(match[2], "base64"));
+    }
+
+    const delivery = cloudinary.buildAvatarDeliveryUrl(stored, {
+      width: 256,
+      height: 256,
+    });
+    const upstream = await fetch(delivery);
+    if (!upstream.ok) {
+      return res.status(502).json({ message: "Could not load avatar from storage" });
+    }
+    const body = Buffer.from(await upstream.arrayBuffer());
+    const type = upstream.headers.get("content-type") || "image/jpeg";
+    res.set("Content-Type", type);
+    res.set("Cache-Control", "private, max-age=300");
+    res.send(body);
+  } catch (err) {
+    console.error("[avatar preview]", err);
+    res.status(500).json({ message: "Failed to load avatar" });
   }
 };
 

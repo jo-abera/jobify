@@ -1,9 +1,9 @@
 import { Link, useLocation } from 'react-router-dom';
+import { isAdminUser } from '../../utils/authPaths';
 
-const AUTH_LINKS = [
+const APPLICANT_AUTH_LINKS = [
   { to: '/tracker', label: 'Tracker' },
   { to: '/profile?tab=resume', label: 'Resume', profileResume: true },
-  { to: '/admin', label: 'Admin', adminOnly: true },
 ];
 
 export function NavbarNav({ pathname, user }) {
@@ -18,13 +18,23 @@ export function NavbarNav({ pathname, user }) {
     return pathname === to || pathname.startsWith(`${to}/`);
   };
 
-  const links = [
-    { to: '/jobs', label: 'Jobs' },
-    { to: '/companies', label: 'Companies' },
-    ...(user
-      ? AUTH_LINKS.filter((l) => !l.adminOnly || user.role === 'admin')
-      : [{ to: '/login', label: 'Login' }]),
-  ];
+  let links;
+
+  if (!user) {
+    links = [
+      { to: '/jobs', label: 'Jobs' },
+      { to: '/companies', label: 'Companies' },
+      { to: '/login', label: 'Login' },
+    ];
+  } else if (isAdminUser(user)) {
+    links = [{ to: '/admin', label: 'Admin' }];
+  } else {
+    links = [
+      { to: '/jobs', label: 'Jobs' },
+      { to: '/companies', label: 'Companies' },
+      ...APPLICANT_AUTH_LINKS,
+    ];
+  }
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:gap-x-6 md:flex-nowrap">

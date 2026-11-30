@@ -41,11 +41,12 @@ function uploadAvatar(buffer, userId) {
         public_id: userId,
         overwrite: true,
         invalidate: true,
-        resource_type: 'image'
+        resource_type: 'image',
+        transformation: [{ width: 1024, height: 1024, crop: 'limit' }],
       },
       (error, result) => {
         if (error) reject(error)
-        else resolve(result.secure_url)
+        else resolve(buildAvatarDeliveryUrl(result.secure_url))
       }
     )
     uploadStream.end(buffer)
@@ -98,6 +99,27 @@ function isCloudinaryUrl(url) {
   return Boolean(url && url.includes('res.cloudinary.com'))
 }
 
+/**
+ * Smaller, auto-format CDN URL — reduces broken loads from huge originals / flaky links.
+ * @param {string} url secure_url or stored avatar
+ * @param {{ width?: number, height?: number }} [opts]
+ */
+function buildAvatarDeliveryUrl(url, { width = 512, height = 512 } = {}) {
+  if (!url || typeof url !== 'string') return url
+  if (url.startsWith('data:')) return url
+  if (!isCloudinaryUrl(url)) return url
+
+  const tx = `f_auto,q_auto:good,w_${width},h_${height},c_fill,g_auto`
+  const marker = '/image/upload/'
+  const idx = url.indexOf(marker)
+  if (idx === -1) return url
+
+  const rest = url.slice(idx + marker.length)
+  if (rest.startsWith(`${tx}/`) || rest.startsWith(tx + ',')) return url
+
+  return `${url.slice(0, idx + marker.length)}${tx}/${rest}`
+}
+
 /** Remove one raw resume by CDN URL (works with or without file extension in public id). */
 function destroyResumeByUrl(resumeUrl) {
   ensureConfigured()
@@ -123,6 +145,7 @@ function destroyResume(storageKey) {
 module.exports = {
   isConfigured,
   isCloudinaryUrl,
+  buildAvatarDeliveryUrl,
   uploadAvatar,
   uploadResume,
   destroyResume,

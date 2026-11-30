@@ -1,9 +1,15 @@
 export const PROFILE_TAB_IDS = ['career', 'resume', 'preferences', 'security'];
+export const ADMIN_PROFILE_TAB_IDS = ['account', 'security'];
 
 const TABS = [
   { id: 'career', label: 'Career Profile' },
   { id: 'resume', label: 'Resume' },
   { id: 'preferences', label: 'Job Preferences' },
+  { id: 'security', label: 'Account Security' },
+];
+
+export const ADMIN_TABS = [
+  { id: 'account', label: 'Account' },
   { id: 'security', label: 'Account Security' },
 ];
 
@@ -13,10 +19,10 @@ function tabClass(active) {
     : 'border border-border bg-bg-card text-text-secondary hover:bg-bg-hover hover:text-text-primary';
 }
 
-export function ProfileTabNav({ activeTab, setActiveTab }) {
+export function ProfileTabNav({ activeTab, setActiveTab, tabs = TABS }) {
   return (
     <div className="mb-8 flex flex-wrap gap-2">
-      {TABS.map((tab) => (
+      {tabs.map((tab) => (
         <button
           key={tab.id}
           type="button"
@@ -30,10 +36,10 @@ export function ProfileTabNav({ activeTab, setActiveTab }) {
   );
 }
 
-export function ProfileLayoutFrame({ activeTab, setActiveTab, children }) {
+export function ProfileLayoutFrame({ activeTab, setActiveTab, children, tabs }) {
   return (
     <>
-      <ProfileTabNav activeTab={activeTab} setActiveTab={setActiveTab} />
+      <ProfileTabNav activeTab={activeTab} setActiveTab={setActiveTab} tabs={tabs} />
       {children}
     </>
   );

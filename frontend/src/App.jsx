@@ -12,6 +12,7 @@ import AuthCallback from './pages/AuthCallback';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/ProtectedRoute';
+import ApplicantRoute from './components/ApplicantRoute';
 import Tracker from './pages/Tracker';
 import JobDetail from './pages/JobDetail';
 import Companies from './pages/Companies';
@@ -30,11 +31,46 @@ function AppRoutes() {
       <Navbar />
       <main className="flex-1">
         <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/jobs" element={<Jobs />} />
-        <Route path="/jobs/:id" element={<JobDetail />} />
-        <Route path="/companies" element={<Companies />} />
-        <Route path="/companies/:slug" element={<CompanyPage />} />
+        <Route
+          path="/"
+          element={
+            <ApplicantRoute>
+              <Home />
+            </ApplicantRoute>
+          }
+        />
+        <Route
+          path="/jobs"
+          element={
+            <ApplicantRoute>
+              <Jobs />
+            </ApplicantRoute>
+          }
+        />
+        <Route
+          path="/jobs/:id"
+          element={
+            <ApplicantRoute>
+              <JobDetail />
+            </ApplicantRoute>
+          }
+        />
+        <Route
+          path="/companies"
+          element={
+            <ApplicantRoute>
+              <Companies />
+            </ApplicantRoute>
+          }
+        />
+        <Route
+          path="/companies/:slug"
+          element={
+            <ApplicantRoute>
+              <CompanyPage />
+            </ApplicantRoute>
+          }
+        />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -44,7 +80,9 @@ function AppRoutes() {
           path="/tracker"
           element={
             <ProtectedRoute>
-              <Tracker />
+              <ApplicantRoute>
+                <Tracker />
+              </ApplicantRoute>
             </ProtectedRoute>
           }
         />
@@ -52,7 +90,9 @@ function AppRoutes() {
           path="/resume"
           element={
             <ProtectedRoute>
-              <Resume />
+              <ApplicantRoute>
+                <Resume />
+              </ApplicantRoute>
             </ProtectedRoute>
           }
         />
