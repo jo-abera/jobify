@@ -244,7 +244,7 @@ The backend scraper reads recent posts from configured public Telegram channels 
 
 The public jobs endpoint filters records to the last seven days and orders them by `postedAt` descending. Telegram publication timestamps are stored when available. Posts without an external application URL use a unique Telegram message URL so they do not overwrite other posts from the same channel.
 
-Each scraped job gets a **`category`** (Engineering, Sales, Marketing, etc.): the parser reads labels such as `Category:`, `Department:`, `Industry:`, or `Sector:` when present; otherwise `jobCategoryClassifier` infers from title and description. Re-scraping updates category with the latest post text. Employer **`company`** names and **`location`** fields are normalized on ingest for listing, filtering, and company pages.
+Each scraped job gets a **`category`** (Engineering, Sales, Marketing, etc.): the parser reads labels such as `Category:`, `Department:`, `Industry:`, or `Sector:` when present; otherwise `jobCategoryClassifier` infers from title and description. Re-scraping updates category with the latest post text and sets **`postedToTelegram: true`** and **`isArchived: false`** for Telegram-sourced rows so they stay visible after a fresh ingest. Jobs older than the listing window are **archived** (`isArchived: true`), not deleted. Employer **`company`** names and **`location`** fields are normalized on ingest for listing, filtering, and company pages.
 
 An administrator can also start a scrape manually from the admin dashboard.
 
