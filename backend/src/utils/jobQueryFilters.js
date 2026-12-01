@@ -74,6 +74,7 @@ function buildJobListFilters(query) {
   const sourceClause = sourceSiteClause(sourceSite);
   if (sourceClause) and.push(sourceClause);
 
+  and.push({ isArchived: false });
   and.push(postedWithinClause(postedWithin));
 
   return { AND: and };
