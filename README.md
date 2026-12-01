@@ -372,6 +372,7 @@ VITE_BACKEND_PING_MS=840000
 
 ## Security Notes
 
+- The API uses **helmet** for safer default HTTP headers (`X-Content-Type-Options`, `X-Frame-Options`, etc.). CSP is disabled on the API since the SPA is hosted separately; resume file downloads use `Cross-Origin-Resource-Policy: cross-origin` so the Vercel app can load blobs from Render.
 - Use separate production credentials; never reuse development secrets.
 - Store secrets in Render/Vercel environment settings.
 - Use a verified sender domain for production email.
