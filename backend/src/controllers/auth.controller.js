@@ -471,7 +471,7 @@ exports.updateProfile = async (req, res) => {
     if (err.code === "P2022") {
       return res.status(503).json({
         message:
-          "Profile link fields are not in the database yet. Run backend/scripts/add-profile-links.sql, then npx prisma generate and restart the server.",
+          "Profile link fields are not in the database yet. Run `npx prisma db push`, then `npx prisma generate` and restart the server.",
       });
     }
     res.status(500).json({

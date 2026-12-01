@@ -190,16 +190,7 @@ npx prisma db push
 
 For production, use a reviewed Prisma migration workflow after the initial schema setup.
 
-**Upgrading an existing database?** After `db push`, apply any supplemental SQL in `backend/scripts/` that your schema still needs (for example `add-company-table.sql`, `add-profile-links.sql`, `add-job-category.sql`), then run optional backfills:
-
-```bash
-cd backend
-node scripts/backfill-job-categories.js
-node scripts/backfill-job-company-names.js
-node scripts/backfill-job-locations.js
-```
-
-Use `node scripts/run-sql-file.js scripts/<file>.sql` if you prefer running a script over a manual SQL client.
+**Upgrading an existing database?** Run `npx prisma db push` (or your migration workflow) so the database matches `backend/prisma/schema.prisma`. Re-run the scraper or re-import jobs if you need fresh categories, locations, or company names.
 
 ### 4. Start the applications
 
@@ -253,9 +244,7 @@ The backend scraper reads recent posts from configured public Telegram channels 
 
 The public jobs endpoint filters records to the last seven days and orders them by `postedAt` descending. Telegram publication timestamps are stored when available. Posts without an external application URL use a unique Telegram message URL so they do not overwrite other posts from the same channel.
 
-Each scraped job gets a **`category`** (Engineering, Sales, Marketing, etc.): the parser reads labels such as `Category:`, `Department:`, `Industry:`, or `Sector:` when present; otherwise `jobCategoryClassifier` infers from title and description. Re-scraping updates category with the latest post text. To reclassify existing rows without waiting for a scrape, run `node backend/scripts/backfill-job-categories.js`.
-
-Employer **`company`** names and **`location`** fields are normalized for listing, filtering, and company pages; run `backfill-job-company-names.js` and `backfill-job-locations.js` after large imports or rule changes.
+Each scraped job gets a **`category`** (Engineering, Sales, Marketing, etc.): the parser reads labels such as `Category:`, `Department:`, `Industry:`, or `Sector:` when present; otherwise `jobCategoryClassifier` infers from title and description. Re-scraping updates category with the latest post text. Employer **`company`** names and **`location`** fields are normalized on ingest for listing, filtering, and company pages.
 
 An administrator can also start a scrape manually from the admin dashboard.
 
