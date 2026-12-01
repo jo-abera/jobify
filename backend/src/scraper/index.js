@@ -4,12 +4,12 @@
 // Declared as 'async' because scraping likely involves waiting on network requests
 
 const { scrapeTelegramChannels } = require("./telegramScraper");
-const { removeOldJobs } = require("../jobs/removeOldJobs");
+const { archiveOldJobs } = require("../jobs/archiveOldJobs");
 
 async function scrapeJobs() {
   console.log("Scraper started..."); // Log message to show the process has begun
 
-  await removeOldJobs();
+  await archiveOldJobs();
   await scrapeTelegramChannels();
 
   console.log("Scraper finished"); // Log message to confirm the process is done

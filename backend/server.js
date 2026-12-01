@@ -14,7 +14,7 @@ const session = require("express-session");
 const passport = require("passport");
 const cron = require("node-cron");
 const { scrapeJobs } = require("./src/scraper/index");
-const { removeOldJobs } = require("./src/jobs/removeOldJobs");
+const { archiveOldJobs } = require("./src/jobs/archiveOldJobs");
 
 require("./src/config/passport");
 
@@ -113,8 +113,8 @@ function maybeRunStartupScraper() {
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
-  removeOldJobs().catch((err) =>
-    console.error("[jobs] Could not remove old jobs:", err.message || err),
+  archiveOldJobs().catch((err) =>
+    console.error("[jobs] Could not archive old jobs:", err.message || err),
   );
   maybeRunStartupScraper();
 });
