@@ -78,11 +78,14 @@ model Job {
   experienceLevel   String     @default("Not specified")
   source            String     @default("manual") // manual | scraper URL | company site
   postedAt          DateTime   @default(now())
+  isArchived        Boolean    @default(false) // hidden from public listings; data retained
+  postedToTelegram  Boolean    @default(false) // whether this row was published to a Telegram channel
   savedBy           SavedJob[]
 
   @@index([category])
   @@index([workMode])
   @@index([experienceLevel])
+  @@index([isArchived])
 }
 
 // User bookmark + application pipeline status (kanban).
