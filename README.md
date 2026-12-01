@@ -166,6 +166,12 @@ EMAIL_FROM=no-reply@example.com
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_API_SECRET=your_cloudinary_api_secret
+
+# Optional API rate limits (defaults: 300 req / 15 min per IP; 12 AI scores / 15 min per user)
+# RATE_LIMIT_API_WINDOW_MS=900000
+# RATE_LIMIT_API_MAX=300
+# RATE_LIMIT_AI_WINDOW_MS=900000
+# RATE_LIMIT_AI_MAX=12
 ```
 
 Never commit `.env` files or real credentials to source control.
