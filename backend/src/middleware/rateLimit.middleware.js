@@ -22,6 +22,13 @@ function clientIp(req) {
   return req.ip || req.socket?.remoteAddress || "unknown";
 }
 
+function formatWaitLabel(windowMs) {
+  const ms = readPositiveInt(String(windowMs), DEFAULT_API_WINDOW_MS);
+  const minutes = Math.ceil(ms / 60_000);
+  if (minutes <= 1) return "1 minute";
+  return `${minutes} minutes`;
+}
+
 function json429(message) {
   return (_req, res) => {
     res.status(429).json({
@@ -32,18 +39,52 @@ function json429(message) {
   };
 }
 
+/** Auth routes use authSensitiveLimiter — not this shared browsing bucket. */
+function isAuthSensitivePath(req) {
+  const path = req.path || "";
+  return (
+    path === "/auth/login" ||
+    path === "/auth/register" ||
+    path === "/auth/forgot-password" ||
+    path.startsWith("/auth/reset-password")
+  );
+}
+
+const apiWindowMs = readPositiveInt(
+  process.env.RATE_LIMIT_API_WINDOW_MS,
+  DEFAULT_API_WINDOW_MS,
+);
+const authWindowMs = readPositiveInt(
+  process.env.RATE_LIMIT_AUTH_WINDOW_MS,
+  DEFAULT_API_WINDOW_MS,
+);
+const aiWindowMs = readPositiveInt(
+  process.env.RATE_LIMIT_AI_WINDOW_MS,
+  DEFAULT_AI_WINDOW_MS,
+);
+
 /** Relaxed cap for normal browsing and authenticated API use (per IP). */
 const generalApiLimiter = rateLimit({
-  windowMs: readPositiveInt(
-    process.env.RATE_LIMIT_API_WINDOW_MS,
-    DEFAULT_API_WINDOW_MS,
-  ),
+  windowMs: apiWindowMs,
   max: readPositiveInt(process.env.RATE_LIMIT_API_MAX, DEFAULT_API_MAX),
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => clientIp(req),
+  skip: (req) => isAuthSensitivePath(req),
   handler: json429(
-    "Too many requests from this address. Slow down and try again shortly.",
+    `Too many requests from this address. Wait ${formatWaitLabel(apiWindowMs)} and try again.`,
+  ),
+});
+
+/** Brute-force guard on login / register / password reset (per IP). */
+const authSensitiveLimiter = rateLimit({
+  windowMs: authWindowMs,
+  max: readPositiveInt(process.env.RATE_LIMIT_AUTH_MAX, 30),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `auth:${clientIp(req)}`,
+  handler: json429(
+    `Too many sign-in attempts from this address. Wait ${formatWaitLabel(authWindowMs)} and try again.`,
   ),
 });
 
@@ -52,21 +93,19 @@ const generalApiLimiter = rateLimit({
  * Mount after auth middleware on scoring routes.
  */
 const resumeScoringLimiter = rateLimit({
-  windowMs: readPositiveInt(
-    process.env.RATE_LIMIT_AI_WINDOW_MS,
-    DEFAULT_AI_WINDOW_MS,
-  ),
+  windowMs: aiWindowMs,
   max: readPositiveInt(process.env.RATE_LIMIT_AI_MAX, DEFAULT_AI_MAX),
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) =>
     req.user?.id ? `user:${req.user.id}` : `ip:${clientIp(req)}`,
   handler: json429(
-    "Resume scoring limit reached. Wait a few minutes before scoring again.",
+    `Resume scoring limit reached. Wait ${formatWaitLabel(aiWindowMs)} before scoring again.`,
   ),
 });
 
 module.exports = {
   generalApiLimiter,
   resumeScoringLimiter,
+  authSensitiveLimiter,
 };

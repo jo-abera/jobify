@@ -11,16 +11,21 @@ require("../config/passport");
 const authController = require("../controllers/auth.controller");
 const protect = require("../middleware/auth.middleware");
 const { handleAvatarUpload } = require("../middleware/avatarUpload.middleware");
+const { authSensitiveLimiter } = require("../middleware/rateLimit.middleware");
 
 const router = express.Router();
 const frontend = process.env.FRONTEND_URL || "http://localhost:5174";
 
-router.post("/register", authController.register);
-router.post("/login", authController.login);
+router.post("/register", authSensitiveLimiter, authController.register);
+router.post("/login", authSensitiveLimiter, authController.login);
 router.post("/logout", protect, authController.logout);
 router.get("/me", protect, authController.getMe);
-router.post("/forgot-password", authController.forgotPassword);
-router.patch("/reset-password/:token", authController.resetPassword);
+router.post("/forgot-password", authSensitiveLimiter, authController.forgotPassword);
+router.patch(
+  "/reset-password/:token",
+  authSensitiveLimiter,
+  authController.resetPassword,
+);
 router.patch("/update-password", protect, authController.updatePassword);
 router.patch("/profile", protect, authController.updateProfile);
 router.patch("/preferences", protect, authController.updatePreferences);
