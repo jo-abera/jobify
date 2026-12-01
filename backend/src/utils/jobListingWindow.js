@@ -1,5 +1,5 @@
 /**
- * Public job board window: only jobs whose postedAt falls within the last N days.
+ * Public job board window: non-archived jobs whose postedAt falls within the last N days.
  */
 
 const LISTING_DAYS = Number(process.env.JOB_LISTING_DAYS) || 7;
@@ -13,13 +13,30 @@ function isWithinListingWindow(postedAt) {
   return new Date(postedAt) >= jobListingSince();
 }
 
+/** Treat null/undefined as false for rows created before the column existed. */
+function isJobArchived(job) {
+  return job?.isArchived === true;
+}
+
+/** Single-job check for public detail routes (date window + not archived). */
+function isPublicListingJob(job) {
+  if (!job) return false;
+  if (isJobArchived(job)) return false;
+  return isWithinListingWindow(job.postedAt);
+}
+
 function postedAtListingFilter() {
-  return { postedAt: { gte: jobListingSince() } };
+  return {
+    isArchived: false,
+    postedAt: { gte: jobListingSince() },
+  };
 }
 
 module.exports = {
   LISTING_DAYS,
   jobListingSince,
   isWithinListingWindow,
+  isJobArchived,
+  isPublicListingJob,
   postedAtListingFilter,
 };

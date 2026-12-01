@@ -7,7 +7,7 @@
 
 const prisma = require("../config/db");
 const {
-  isWithinListingWindow,
+  isPublicListingJob,
   postedAtListingFilter,
 } = require("../utils/jobListingWindow");
 const {
@@ -176,7 +176,7 @@ exports.getJobById = async (req, res) => {
       where: { id: req.params.id },
     });
     if (!job) return res.status(404).json({ message: "Job not found" });
-    if (!isWithinListingWindow(job.postedAt)) {
+    if (!isPublicListingJob(job)) {
       return res.status(404).json({ message: "Job not found" });
     }
     res.json(job);

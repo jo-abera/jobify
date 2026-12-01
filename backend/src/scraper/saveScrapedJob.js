@@ -15,6 +15,20 @@ const { inferJobCategory } = require("../utils/jobCategoryClassifier");
 const { normalizeWorkMode } = require("../utils/jobWorkMode");
 const { normalizeExperienceLevel } = require("../utils/jobExperienceLevel");
 
+function isTelegramJobSource(source) {
+  if (!source) return false;
+  return String(source).toLowerCase().includes("t.me");
+}
+
+/** Schema-evolution flags for rows ingested from Telegram (see Job.postedToTelegram / isArchived). */
+function telegramIngestFlags(parsed) {
+  if (!isTelegramJobSource(parsed.source)) return {};
+  return {
+    postedToTelegram: true,
+    isArchived: false,
+  };
+}
+
 const jobFields = (parsed, postedAt) => ({
   title: parsed.title,
   company: parsed.company,
@@ -65,7 +79,7 @@ async function saveScrapedJob(parsed, postedAt) {
   const storedUrl = pickStoredUrl(parsed.applyLink, parsed.messageUrl);
   if (!storedUrl) return false;
 
-  const data = jobFields(parsed, postedAt);
+  const data = { ...jobFields(parsed, postedAt), ...telegramIngestFlags(parsed) };
   const existing = await findExistingJob(parsed, storedUrl);
 
   if (existing) {
