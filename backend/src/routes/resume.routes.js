@@ -17,11 +17,13 @@ const router = require("express").Router();
 const resumeController = require("../controllers/resume.controller");
 const auth = require("../middleware/auth.middleware");
 const { handleResumeUpload } = require("../middleware/upload.middleware");
+const { resumeScoringLimiter } = require("../middleware/rateLimit.middleware");
 
-router.post("/score", auth, resumeController.score);
+router.post("/score", auth, resumeScoringLimiter, resumeController.score);
 router.post(
   "/score-file",
   auth,
+  resumeScoringLimiter,
   handleResumeUpload,
   resumeController.scoreFile,
 );
@@ -34,7 +36,12 @@ router.post(
   resumeController.uploadCurrent,
 );
 router.delete("/current", auth, resumeController.deleteCurrent);
-router.post("/score-stored", auth, resumeController.scoreStored);
+router.post(
+  "/score-stored",
+  auth,
+  resumeScoringLimiter,
+  resumeController.scoreStored,
+);
 
 router.get("/versions", auth, resumeController.listVersions);
 router.get("/versions/:id/file", auth, resumeController.serveVersionFile);

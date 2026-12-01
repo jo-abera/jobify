@@ -15,10 +15,16 @@ const passport = require("passport");
 const cron = require("node-cron");
 const { scrapeJobs } = require("./src/scraper/index");
 const { archiveOldJobs } = require("./src/jobs/archiveOldJobs");
+const { generalApiLimiter } = require("./src/middleware/rateLimit.middleware");
 
 require("./src/config/passport");
 
 const app = express();
+
+if (process.env.NODE_ENV === "production" || process.env.RENDER) {
+  app.set("trust proxy", 1);
+}
+
 const frontendOrigin = process.env.FRONTEND_URL || "http://localhost:5174";
 const isLocalhostOrigin = (origin) =>
   /^https?:\/\/localhost:\d+$/.test(origin);
@@ -63,6 +69,13 @@ app.use(
   express.static(path.join(__dirname, "uploads/resumes")),
 );
 
+/** Health checks — registered before /api rate limit (uptime pings). */
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true });
+});
+
+app.use("/api", generalApiLimiter);
+
 app.use("/api/auth", require("./src/routes/auth.routes"));
 app.use("/api/jobs", require("./src/routes/job.routes"));
 app.use("/api/companies", require("./src/routes/company.routes"));
@@ -73,11 +86,6 @@ app.use("/api/resume", require("./src/routes/resume.routes"));
 // Test route to verify server is running
 app.get("/", (req, res) => {
   res.json({ message: "Jobify API is running" });
-});
-
-/** Lightweight health check — use with UptimeRobot / frontend keep-alive pings */
-app.get("/api/health", (req, res) => {
-  res.json({ ok: true });
 });
 
 // ─── Scheduler ────────────────────────────────────── every hour when the app is running
