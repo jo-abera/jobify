@@ -5,12 +5,16 @@
 
 const { scrapeTelegramChannels } = require("./telegramScraper");
 const { archiveOldJobs } = require("../jobs/archiveOldJobs");
+const { invalidateJobsPublicCache } = require("../cache/jobsPublicCache");
 
 async function scrapeJobs() {
   console.log("Scraper started..."); // Log message to show the process has begun
 
   await archiveOldJobs();
-  await scrapeTelegramChannels();
+  const saved = await scrapeTelegramChannels();
+  if (saved > 0) {
+    await invalidateJobsPublicCache();
+  }
 
   console.log("Scraper finished"); // Log message to confirm the process is done
 }

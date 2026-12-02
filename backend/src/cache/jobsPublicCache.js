@@ -67,8 +67,19 @@ function jobsPublicCachePrefix() {
   return JOBS_CACHE_PREFIX;
 }
 
+/** Drop all cached public job list/detail/stats responses (after scrape or writes). */
+async function invalidateJobsPublicCache() {
+  try {
+    const cache = getCache();
+    await cache.delByPrefix(JOBS_CACHE_PREFIX);
+  } catch (err) {
+    console.warn("[cache] jobs invalidation failed:", err.message || err);
+  }
+}
+
 module.exports = {
   withJobsPublicCache,
   jobsCacheKey,
   jobsPublicCachePrefix,
+  invalidateJobsPublicCache,
 };

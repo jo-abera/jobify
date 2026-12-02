@@ -237,9 +237,11 @@ async function scrapeChannel(channel) {
     }
 
     console.log(`Saved ${saved} jobs from ${channel}`);
+    return saved;
   } catch (err) {
     // Catch per-channel so one failing channel doesn't stop the whole scrape run
     console.error(`Failed to scrape ${channel}:`, err.message);
+    return 0;
   }
 }
 
@@ -296,11 +298,13 @@ async function fetchPublicChannelMessages(channel) {
 async function scrapeTelegramChannels() {
   console.log("Telegram scraper started...");
 
+  let saved = 0;
   for (const channel of channels) {
-    await scrapeChannel(channel); // wait for each channel to finish before moving to the next
+    saved += await scrapeChannel(channel); // wait for each channel to finish before moving to the next
   }
 
   console.log("Telegram scraper finished");
+  return saved;
 }
 
 // Export only the main entry point — everything else stays private to this module

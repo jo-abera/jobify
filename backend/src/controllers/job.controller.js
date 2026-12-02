@@ -26,7 +26,10 @@ const { WORK_MODES } = require("../constants/workModes");
 const { EXPERIENCE_LEVELS } = require("../constants/experienceLevels");
 const { JOB_CATEGORIES } = require("../constants/jobCategories");
 const { sanitizeJobFields } = require("../utils/sanitizeText");
-const { withJobsPublicCache } = require("../cache/jobsPublicCache");
+const {
+  withJobsPublicCache,
+  invalidateJobsPublicCache,
+} = require("../cache/jobsPublicCache");
 
 // exports.getAllJobs = async (req, res) => {
 //   try {
@@ -258,6 +261,7 @@ exports.createJob = async (req, res) => {
         source: body.source || "manual",
       },
     });
+    await invalidateJobsPublicCache();
     res.status(201).json(job);
   } catch (err) {
     if (err.code === "P2002") {
@@ -280,6 +284,7 @@ exports.updateJob = async (req, res) => {
       where: { id: req.params.id },
       data,
     });
+    await invalidateJobsPublicCache();
     res.status(200).json(job);
   } catch (err) {
     res.status(500).json({ message: "Failed to update job" });
@@ -292,6 +297,7 @@ exports.deleteJob = async (req, res) => {
       where: { jobId: req.params.id },
     });
     await prisma.job.delete({ where: { id: req.params.id } });
+    await invalidateJobsPublicCache();
     res.json({ message: "Job deleted successfully" });
   } catch (err) {
     console.error(err); // developer log
