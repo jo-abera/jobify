@@ -71,8 +71,23 @@ async function releaseScraperLock(token) {
   }
 }
 
+/** True when another instance (or stale TTL lock) holds the distributed scraper lock. */
+async function isScraperLockHeld() {
+  const cache = getCache();
+  if (cache.kind !== "redis" || !cache.client) return false;
+
+  try {
+    const value = await cache.client.get(LOCK_KEY);
+    return value != null && value !== "";
+  } catch (err) {
+    console.warn("[scraper] Redis lock probe failed:", err.message || err);
+    return false;
+  }
+}
+
 module.exports = {
   tryAcquireScraperLock,
   releaseScraperLock,
+  isScraperLockHeld,
   scraperLockKey: LOCK_KEY,
 };
