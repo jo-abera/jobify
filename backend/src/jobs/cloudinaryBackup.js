@@ -24,11 +24,23 @@ function cutoffYmd(retainDays) {
   return d.toISOString().slice(0, 10);
 }
 
-function backupPublicId(backupDate, sourcePublicId) {
-  const relative = sourcePublicId.startsWith("jobify/")
+function sourceRelativePublicId(sourcePublicId) {
+  return sourcePublicId.startsWith("jobify/")
     ? sourcePublicId.slice("jobify/".length)
     : sourcePublicId;
-  return `${BACKUP_ROOT}/${backupDate}/${relative}`;
+}
+
+/** Target Media Library folder + public_id (same style as live uploads). */
+function backupTarget(sourcePublicId, backupDate) {
+  const relative = sourceRelativePublicId(sourcePublicId);
+  const slash = relative.indexOf("/");
+  const sub = relative.slice(0, slash);
+  const fileName = relative.slice(slash + 1);
+  const assetFolder = `${BACKUP_ROOT}/${backupDate}/${sub}`;
+  const baseName = fileName.includes(".")
+    ? fileName.slice(0, fileName.lastIndexOf("."))
+    : fileName;
+  return { assetFolder, sub, public_id: baseName, fileName };
 }
 
 async function listResources({ prefix, resource_type }) {
@@ -48,15 +60,39 @@ async function listResources({ prefix, resource_type }) {
   return items;
 }
 
+async function ensureFolder(folderPath) {
+  try {
+    await cloudinary.api.create_folder(folderPath);
+  } catch (err) {
+    const http = err?.error?.http_code;
+    const msg = String(err?.error?.message || err.message || "");
+    if (http === 409 || /already exists/i.test(msg)) return;
+    console.warn(`[cloudinary-backup] create_folder ${folderPath}:`, msg);
+  }
+}
+
+/** Register folders in the Media Library tree (copies alone may not appear under jobify). */
+async function ensureBackupFolderTree(backupDate) {
+  await ensureFolder(BACKUP_ROOT);
+  await ensureFolder(`${BACKUP_ROOT}/${backupDate}`);
+  await ensureFolder(`${BACKUP_ROOT}/${backupDate}/resumes`);
+  await ensureFolder(`${BACKUP_ROOT}/${backupDate}/avatars`);
+}
+
 async function copyOneToBackup(resource, backupDate) {
-  const destId = backupPublicId(backupDate, resource.public_id);
+  const { assetFolder, public_id } = backupTarget(
+    resource.public_id,
+    backupDate,
+  );
+  await ensureFolder(assetFolder);
   await cloudinary.uploader.upload(resource.secure_url, {
     resource_type: resource.resource_type,
-    public_id: destId,
+    asset_folder: assetFolder,
+    public_id,
     overwrite: true,
     invalidate: false,
   });
-  return destId;
+  return `${assetFolder}/${public_id}`;
 }
 
 async function pruneOldBackupFolders(retainDays) {
@@ -121,6 +157,8 @@ async function runCloudinaryBackup() {
   let failed = 0;
 
   console.log(`[cloudinary-backup] Starting backup for ${backupDate}`);
+
+  await ensureBackupFolderTree(backupDate);
 
   for (const source of SOURCE_PREFIXES) {
     const resources = await listResources(source);
