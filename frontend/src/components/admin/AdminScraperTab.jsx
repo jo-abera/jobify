@@ -71,9 +71,12 @@ export default function AdminScraperTab({ onRun }) {
       const now = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY, now);
       setLastRun(now);
-    } catch {
+    } catch (err) {
       setIsError(true);
-      setMessage('Failed to start scraper. Check server logs and Telegram credentials.');
+      setMessage(
+        err?.message ||
+          'Failed to start scraper. Check server logs and Telegram credentials.',
+      );
     } finally {
       setRunning(false);
     }

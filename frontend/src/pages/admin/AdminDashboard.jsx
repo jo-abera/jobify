@@ -137,8 +137,16 @@ export default function AdminDashboard() {
   }
 
   const handleRunScraper = async () => {
-    const res = await runScraper()
-    return res.data.message
+    try {
+      const res = await runScraper()
+      return res.data.message
+    } catch (err) {
+      const msg = err.response?.data?.message
+      if (err.response?.status === 409) {
+        throw new Error(msg || 'Scraper already running')
+      }
+      throw err
+    }
   }
 
   const tabPanel = (

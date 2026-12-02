@@ -29,6 +29,7 @@ router.patch("/users/:id/unban", adminController.unbanUser);
 router.patch("/users/:id/promote", adminController.promoteUser);
 router.delete("/users/:id", adminController.deleteUser);
 
+router.get("/scraper/status", adminController.getScraperStatus);
 router.post("/scraper/run", adminController.runScraper);
 
 module.exports = router;

@@ -20,4 +20,5 @@ export const adminUnbanUser = (id) => api.patch(`/api/admin/users/${id}/unban`)
 export const adminPromoteUser = (id) => api.patch(`/api/admin/users/${id}/promote`)
 export const adminDeleteUser = (id) => api.delete(`/api/admin/users/${id}`)
 
+export const getScraperStatus = () => api.get('/api/admin/scraper/status')
 export const runScraper = () => api.post('/api/admin/scraper/run')

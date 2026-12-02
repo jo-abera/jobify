@@ -313,6 +313,7 @@ PATCH  /api/admin/users/:id/ban
 PATCH  /api/admin/users/:id/unban
 PATCH  /api/admin/users/:id/promote
 DELETE /api/admin/users/:id
+GET    /api/admin/scraper/status
 POST   /api/admin/scraper/run
 ```
 
