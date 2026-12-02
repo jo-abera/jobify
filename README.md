@@ -365,6 +365,8 @@ Public job listing endpoints (`GET /api/jobs`, filters, stats, etc.) are cached 
 
 If `CACHE_STORE=redis` is set but `REDIS_URL` is missing, the app **falls back to memory** and logs a warning (safe for dev, not ideal for multi-instance production).
 
+The same Redis connection is used for a **scraper distributed lock** (`jobify:scraper:lock`, optional `SCRAPER_LOCK_TTL_SECONDS`, default 3600) so hourly cron, startup scrape, and admin manual runs do not overlap across instances.
+
 ### Frontend on Vercel
 
 Create a Vercel project using:
