@@ -33,6 +33,7 @@ const {
   getCloudinaryBackupCron,
 } = require("./src/jobs/cloudinaryBackupConfig");
 const { isConfigured: isCloudinaryConfigured } = require("./src/utils/cloudinary");
+const { logTelegramConfigOnStartup } = require("./src/config/telegram");
 const { generalApiLimiter } = require("./src/middleware/rateLimit.middleware");
 const { getCache } = require("./src/cache");
 
@@ -187,6 +188,7 @@ const server = app.listen(PORT, () => {
   );
   maybeRunStartupScraper();
   scheduleCloudinaryBackup();
+  logTelegramConfigOnStartup();
 });
 
 function closeRedisOnShutdown() {

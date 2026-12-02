@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getTelegramConfig } from '../../api/admin.api';
 
 const STORAGE_KEY = 'jobify-last-scraper-run';
 
@@ -52,14 +53,35 @@ function StatusMessage({ message, isError }) {
   );
 }
 
+function ConfigBadge({ ok, label }) {
+  return (
+    <span
+      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+        ok
+          ? 'bg-offered/40 text-green-900 dark:text-green-300'
+          : 'bg-rejected/30 text-red-800 dark:text-red-300'
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
 export default function AdminScraperTab({ onRun }) {
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
+  const [telegram, setTelegram] = useState(null);
   const [lastRun, setLastRun] = useState(() => {
     if (typeof window === 'undefined') return null;
     return localStorage.getItem(STORAGE_KEY);
   });
+
+  useEffect(() => {
+    getTelegramConfig()
+      .then((res) => setTelegram(res.data))
+      .catch(() => setTelegram(null));
+  }, []);
 
   const handleRun = async () => {
     setRunning(true);
@@ -100,6 +122,44 @@ export default function AdminScraperTab({ onRun }) {
           <div className="mt-4">
             <StatusMessage message={message} isError={isError} />
           </div>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-border bg-bg-card p-6 shadow-sm lg:col-span-2">
+        <h2 className="text-lg font-semibold text-text-primary">Telegram distribution</h2>
+        <p className="mt-2 text-sm text-text-secondary">
+          Bot token stays on the server. Set env vars on Render/local <code className="text-xs">.env</code>{' '}
+          — not editable here.
+        </p>
+        {telegram ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <ConfigBadge ok={telegram.botConfigured} label="Bot token" />
+            <ConfigBadge
+              ok={Boolean(telegram.botUsername)}
+              label={telegram.botUsername ? `@${telegram.botUsername}` : 'Bot username'}
+            />
+            <ConfigBadge
+              ok={Boolean(telegram.channelId)}
+              label={telegram.channelId || 'Channel ID missing'}
+            />
+            <ConfigBadge
+              ok={telegram.publishReady}
+              label={
+                telegram.publishReady
+                  ? `Publish on (${telegram.publishCron})`
+                  : telegram.publishEnabled
+                    ? 'Publish enabled — env incomplete'
+                    : 'Publish off'
+              }
+            />
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-text-muted">Could not load Telegram config.</p>
+        )}
+        {telegram?.missingForPublish?.length > 0 && (
+          <p className="mt-3 text-xs text-text-muted">
+            Still needed for channel posting: {telegram.missingForPublish.join(', ')}
+          </p>
         )}
       </div>
 
