@@ -7,6 +7,12 @@
 
 require("dotenv").config({ override: true });
 
+const {
+  assertProductionSecrets,
+  getSessionSecret,
+} = require("./src/config/secrets");
+assertProductionSecrets();
+
 const path = require("path");
 const express = require("express");
 const helmet = require("helmet");
@@ -72,7 +78,7 @@ app.use(express.urlencoded({ extended: true }));
 // sessions (keeping users logged in)
 app.use(
   session({
-    secret: process.env.JWT_SECRET || "dev-session-secret",
+    secret: getSessionSecret(),
     resave: false,
     saveUninitialized: false,
   }),
