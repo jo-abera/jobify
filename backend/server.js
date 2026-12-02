@@ -13,7 +13,6 @@ const {
 } = require("./src/config/secrets");
 assertProductionSecrets();
 
-const path = require("path");
 const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
@@ -85,11 +84,6 @@ app.use(
 );
 
 app.use(passport.initialize());
-
-app.use(
-  "/uploads/resumes",
-  express.static(path.join(__dirname, "uploads/resumes")),
-);
 
 /** Health checks — registered before /api rate limit (uptime pings). */
 app.get("/api/health", (_req, res) => {
