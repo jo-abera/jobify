@@ -172,6 +172,12 @@ CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 # RATE_LIMIT_API_MAX=300
 # RATE_LIMIT_AI_WINDOW_MS=900000
 # RATE_LIMIT_AI_MAX=12
+
+# Optional response cache (task 2+ wires /api/jobs; adapter ready in src/cache)
+# CACHE_STORE=memory
+# CACHE_STORE=redis
+# REDIS_URL=redis://...
+# CACHE_DEFAULT_TTL_SECONDS=60
 ```
 
 Never commit `.env` files or real credentials to source control.
