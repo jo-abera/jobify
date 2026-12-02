@@ -16,6 +16,9 @@ const { inferJobCategory } = require("../utils/jobCategoryClassifier");
 const { sanitizeJobFields } = require("../utils/sanitizeText");
 const { invalidateJobsPublicCache } = require("../cache/jobsPublicCache");
 const { getTelegramAdminSnapshot } = require("../config/telegram");
+const {
+  countJobsPendingTelegramPublish,
+} = require("../jobs/telegramChannelPublishStore");
 
 
 /** Build calandar-day buckets for the last 7 days (charts) */
@@ -291,7 +294,9 @@ exports.getScraperStatus = async (req, res) => {
 /** Outbound Telegram env (token never returned). */
 exports.getTelegramConfig = async (req, res) => {
   try {
-    res.json(getTelegramAdminSnapshot());
+    const snapshot = getTelegramAdminSnapshot();
+    const pendingPublishCount = await countJobsPendingTelegramPublish();
+    res.json({ ...snapshot, pendingPublishCount });
   } catch (err) {
     res.status(500).json({ message: "Failed to read Telegram configuration" });
   }

@@ -161,6 +161,12 @@ export default function AdminScraperTab({ onRun }) {
             Still needed for channel posting: {telegram.missingForPublish.join(', ')}
           </p>
         )}
+        {typeof telegram?.pendingPublishCount === 'number' && (
+          <p className="mt-3 text-sm text-text-secondary">
+            Jobs waiting for channel post:{' '}
+            <span className="font-semibold text-text-primary">{telegram.pendingPublishCount}</span>
+          </p>
+        )}
       </div>
 
       <details className="rounded-2xl border border-border bg-bg-card px-5 py-4 shadow-sm lg:col-span-2">
