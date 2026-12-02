@@ -144,6 +144,7 @@ function destroyResume(storageKey) {
 
 module.exports = {
   isConfigured,
+  ensureConfigured,
   isCloudinaryUrl,
   buildAvatarDeliveryUrl,
   uploadAvatar,

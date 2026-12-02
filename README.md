@@ -189,6 +189,7 @@ Never commit `.env` files or real credentials to source control.
 - **Production:** set all three `CLOUDINARY_*` variables. Without them, resume upload returns **503**.
 - **Local development:** if Cloudinary is unset, files are written to `backend/uploads/resumes/` with a private `local:resume:…` reference; download only via `GET /api/resume/current/file` (JWT). There is no public `/uploads/resumes` static route.
 - Deleting a history entry removes the object from Cloudinary (or local disk) when that version is deleted.
+- **Optional backups:** `npm run cloudinary:backup` (from `backend/`) copies `jobify/resumes` and `jobify/avatars` into `jobify/backups/YYYY-MM-DD/` and deletes backup folders older than `CLOUDINARY_BACKUP_RETAIN_DAYS` (default 28). Scheduled weekly cron is task 2 (`CLOUDINARY_BACKUP_ENABLED`).
 
 ### 3. Initialize Prisma
 
