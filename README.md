@@ -173,7 +173,7 @@ CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 # RATE_LIMIT_AI_WINDOW_MS=900000
 # RATE_LIMIT_AI_MAX=12
 
-# Optional response cache (task 2+ wires /api/jobs; adapter ready in src/cache)
+# Optional response cache for GET /api/jobs (default: in-memory, 60s TTL)
 # CACHE_STORE=memory
 # CACHE_STORE=redis
 # REDIS_URL=redis://...
@@ -343,6 +343,27 @@ GOOGLE_CALLBACK_URL=https://your-api.onrender.com/api/auth/google/callback
 ```
 
 Add production SMTP and Cloudinary variables when those integrations are enabled. The backend must remain running for the hourly scraper to execute.
+
+#### Response cache on Render (Redis / Key Value)
+
+Public job listing endpoints (`GET /api/jobs`, filters, stats, etc.) are cached to reduce PostgreSQL load. **Locally** the default is an in-process store (`CACHE_STORE=memory`). **On Render**, use a managed **Key Value (Redis)** instance so cache entries are shared if the API ever runs more than one instance.
+
+1. In the Render dashboard, create a **Key Value** store (Redis).
+2. On your **web service**, add environment variables (Render can link the Redis **internal** URL automatically, or paste it manually):
+
+   ```env
+   CACHE_STORE=redis
+   REDIS_URL=<from Render Key Value — prefer internal URL on the same region>
+   CACHE_DEFAULT_TTL_SECONDS=60
+   ```
+
+3. Redeploy the backend. Logs on boot should include `[cache] Using Redis`.
+4. **Smoke checks**
+   - `GET https://your-api.onrender.com/api/health` → `{ "ok": true, "cache": "redis" }`
+   - Same browser or `curl` session: call `GET /api/jobs?limit=1` twice within the TTL → second response header `X-Cache: HIT`
+   - From your machine (optional): `cd backend && npm run cache:smoke` with the same `REDIS_URL` in `.env`
+
+If `CACHE_STORE=redis` is set but `REDIS_URL` is missing, the app **falls back to memory** and logs a warning (safe for dev, not ideal for multi-instance production).
 
 ### Frontend on Vercel
 
