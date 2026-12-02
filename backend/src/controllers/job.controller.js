@@ -25,6 +25,7 @@ const { SOURCE_SITE_OPTIONS } = require("../constants/jobSources");
 const { WORK_MODES } = require("../constants/workModes");
 const { EXPERIENCE_LEVELS } = require("../constants/experienceLevels");
 const { JOB_CATEGORIES } = require("../constants/jobCategories");
+const { sanitizeJobFields } = require("../utils/sanitizeText");
 
 // exports.getAllJobs = async (req, res) => {
 //   try {
@@ -188,30 +189,31 @@ exports.getJobById = async (req, res) => {
 
 exports.createJob = async (req, res) => {
   try {
+    const body = sanitizeJobFields(req.body);
     const category =
-      req.body.category && isValidJobCategory(req.body.category)
-        ? normalizeJobCategory(req.body.category)
+      body.category && isValidJobCategory(body.category)
+        ? normalizeJobCategory(body.category)
         : inferJobCategory({
-            title: req.body.title,
-            description: req.body.description,
+            title: body.title,
+            description: body.description,
           });
     const workMode = normalizeWorkMode(
-      req.body.workMode,
-      req.body.location,
-      req.body.description
+      body.workMode,
+      body.location,
+      body.description
     );
-    const experienceLevel = normalizeExperienceLevel(req.body.experienceLevel, {
-      title: req.body.title,
-      description: req.body.description,
-      type: req.body.type,
+    const experienceLevel = normalizeExperienceLevel(body.experienceLevel, {
+      title: body.title,
+      description: body.description,
+      type: body.type,
     });
     const job = await prisma.job.create({
       data: {
-        ...req.body,
+        ...body,
         category,
         workMode,
         experienceLevel,
-        source: req.body.source || "manual",
+        source: body.source || "manual",
       },
     });
     res.status(201).json(job);
@@ -228,7 +230,7 @@ exports.createJob = async (req, res) => {
 
 exports.updateJob = async (req, res) => {
   try {
-    const data = { ...req.body };
+    const data = sanitizeJobFields({ ...req.body });
     if (Object.prototype.hasOwnProperty.call(req.body, "category")) {
       data.category = normalizeJobCategory(req.body.category);
     }

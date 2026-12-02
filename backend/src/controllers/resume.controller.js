@@ -17,6 +17,7 @@ const { scoreResume } = require("../ai/resume");
 const { extractResumeText } = require("../utils/resumeParser");
 const { PublicUserSelect } = require("../utils/publicUser");
 const resumeStorage = require("../utils/resumeStorage");
+const { LIMITS, sanitizePlainText } = require("../utils/sanitizeText");
 
 const versionSelect = {
   id: true,
@@ -65,7 +66,9 @@ const MIN_JOB_DESCRIPTION_CHARS = 80;
 
 async function resolveJobDescription(jobId, jobDescription) {
   const pasted =
-    typeof jobDescription === "string" ? jobDescription.trim() : "";
+    typeof jobDescription === "string"
+      ? sanitizePlainText(jobDescription, LIMITS.jobDescription)
+      : "";
   if (pasted) {
     if (pasted.length < MIN_JOB_DESCRIPTION_CHARS) {
       const err = new Error(
@@ -102,11 +105,12 @@ async function scoreResumeAgainstTarget(resumeText, jobId, jobDescription) {
 exports.score = async (req, res) => {
   try {
     const { resume, jobId, jobDescription } = req.body || {};
-    if (!resume?.trim()) {
+    const resumeText = sanitizePlainText(resume, LIMITS.resumePaste);
+    if (!resumeText) {
       return res.status(400).json({ message: "Resume text is required" });
     }
     const result = await scoreResumeAgainstTarget(
-      resume.trim(),
+      resumeText,
       jobId,
       jobDescription,
     );

@@ -9,6 +9,7 @@ require("dotenv").config({ override: true });
 
 const path = require("path");
 const express = require("express");
+const helmet = require("helmet");
 const cors = require("cors");
 const session = require("express-session");
 const passport = require("passport");
@@ -24,6 +25,14 @@ const app = express();
 if (process.env.NODE_ENV === "production" || process.env.RENDER) {
   app.set("trust proxy", 1);
 }
+
+// Safer default headers (JSON API — CSP off; allow cross-origin fetches for resume blobs).
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
 
 const frontendOrigin = process.env.FRONTEND_URL || "http://localhost:5174";
 const isLocalhostOrigin = (origin) =>

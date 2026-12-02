@@ -10,6 +10,7 @@ const { scrapeJobs } = require("../scraper");
 const { extractResumeText } = require('../utils/resumeParser');
 const { normalizeJobCategory, isValidJobCategory } = require("../constants/jobCategories");
 const { inferJobCategory } = require("../utils/jobCategoryClassifier");
+const { sanitizeJobFields } = require("../utils/sanitizeText");
 
 
 /** Build calandar-day buckets for the last 7 days (charts) */
@@ -131,8 +132,9 @@ exports.getAllJobs = async (req, res) => {
 
 exports.createJob = async (req, res) => {
   try {
+    const raw = sanitizeJobFields(req.body);
     const { title, company, location, salary, url, description, type, category } =
-      req.body;
+      raw;
     if (!title || !company || !location || !url || !description) {
       return res
         .status(400)
@@ -166,14 +168,11 @@ exports.createJob = async (req, res) => {
   }
 };
 
-/** NEEDS TO BE UPDATED DUETO SECURIT ISSUES IN THE CODE */
 exports.updateJob = async (req, res) => {
   try {
     const job = await prisma.job.update({
       where: { id: req.params.id },
-
-      /**The "data: req.body" is not good for security please review it */
-      data: req.body,
+      data: sanitizeJobFields(req.body),
     });
 
     res.json(job);

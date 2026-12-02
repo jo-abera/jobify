@@ -13,6 +13,12 @@ const prisma = require("../config/db");
 const Email = require("../utils/email");
 const cloudinary = require("../utils/cloudinary");
 const { sanitizeUserForClient } = require("../utils/sanitizeUser");
+const {
+  LIMITS,
+  sanitizePlainText,
+  sanitizeOptionalText,
+  sanitizeSkillList,
+} = require("../utils/sanitizeText");
 const { PublicUserSelect } = require("../utils/publicUser");
 const { normalizeProfileUrl } = require("../utils/profileUrls");
 const resumeStorage = require("../utils/resumeStorage");
@@ -100,7 +106,7 @@ exports.register = async (req, res) => {
     // Create a new user in the database
     const newUser = await prisma.user.create({
       data: {
-        name,
+        name: sanitizePlainText(name, LIMITS.name),
         email,
         password: hashedPassword,
         isVerified: true,
@@ -423,10 +429,7 @@ exports.updateProfile = async (req, res) => {
           .status(400)
           .json({ message: "Skills must be an array of strings." });
       }
-      normalizedSkills = skills
-        .map((skill) => String(skill).trim()) // Converts each skill to a string and trims whitespace.
-        .filter(Boolean) //removes falsy values (empty strings, null, etc.)
-        .slice(0, 50); // Limits the array to 50 skills.
+      normalizedSkills = sanitizeSkillList(skills);
     }
 
     /**!== undefined :- means Did the user send this field?
@@ -444,11 +447,20 @@ exports.updateProfile = async (req, res) => {
       data: {
         avatar:
           avatar !== undefined ? String(avatar).trim() || null : undefined,
-        name: name !== undefined ? String(name).trim() : undefined,
+        name:
+          name !== undefined
+            ? sanitizePlainText(name, LIMITS.name) || undefined
+            : undefined,
         location:
-          location !== undefined ? String(location).trim() || null : undefined,
-        phone: phone !== undefined ? String(phone).trim() || null : undefined,
-        bio: bio !== undefined ? String(bio).trim() || null : undefined,
+          location !== undefined
+            ? sanitizeOptionalText(location, LIMITS.location)
+            : undefined,
+        phone:
+          phone !== undefined
+            ? sanitizeOptionalText(phone, LIMITS.name)
+            : undefined,
+        bio:
+          bio !== undefined ? sanitizeOptionalText(bio, LIMITS.bio) : undefined,
         githubUrl:
           githubUrl !== undefined ? normalizeProfileUrl(githubUrl) : undefined,
         linkedinUrl:
