@@ -313,6 +313,7 @@ PATCH  /api/admin/users/:id/ban
 PATCH  /api/admin/users/:id/unban
 PATCH  /api/admin/users/:id/promote
 DELETE /api/admin/users/:id
+GET    /api/admin/scraper/status
 POST   /api/admin/scraper/run
 ```
 
@@ -365,6 +366,8 @@ Public job listing endpoints (`GET /api/jobs`, filters, stats, etc.) are cached 
 
 If `CACHE_STORE=redis` is set but `REDIS_URL` is missing, the app **falls back to memory** and logs a warning (safe for dev, not ideal for multi-instance production).
 
+The same Redis connection is used for a **scraper distributed lock** (`jobify:scraper:lock`, optional `SCRAPER_LOCK_TTL_SECONDS`, default 3600) so hourly cron, startup scrape, and admin manual runs do not overlap across instances.
+
 ### Frontend on Vercel
 
 Create a Vercel project using:
@@ -389,7 +392,20 @@ Render web services spin down after ~15 minutes without **inbound** HTTP traffic
 
 - The frontend pings `GET /api/health` on production (default every 14 minutes while a tab is open).
 - On Render, the scraper runs automatically ~10 seconds after the server wakes (`SCRAPER_ON_STARTUP`, enabled by default on Render).
+- Set `SCRAPER_ON_STARTUP=false` on Render if you only want the hourly cron (no scrape on every restart/wake).
+- `SCRAPER_SKIP_STARTUP_IF_LOCKED` defaults to **true** on Render: after a wake, startup scrape is skipped if the Redis scraper lock is still held (avoids stacking on a long run or another instance).
+- Local dev: startup scrape is **off** unless `SCRAPER_ON_STARTUP=true`.
+- Hourly cron does not “catch up” missed ticks while the service was asleep (`execution:missed` is ignored).
 - For 24/7 uptime without an open browser tab, use a free monitor (for example [UptimeRobot](https://uptimerobot.com)) to request `https://your-api.onrender.com/api/health` every 5–14 minutes.
+
+Optional backend variables:
+
+```env
+SCRAPER_ON_STARTUP=true
+SCRAPER_ON_STARTUP=false
+STARTUP_SCRAPER_DELAY_MS=10000
+SCRAPER_SKIP_STARTUP_IF_LOCKED=true
+```
 
 Optional Vercel variable (not recommended below ~5 minutes):
 

@@ -6,7 +6,10 @@
  */
 
 const prisma = require("../config/db");
-const { scrapeJobs } = require("../scraper");
+const {
+  startScrapeJobsInBackground,
+  getScraperStatus,
+} = require("../jobs/scrapeRunner");
 const { extractResumeText } = require('../utils/resumeParser');
 const { normalizeJobCategory, isValidJobCategory } = require("../constants/jobCategories");
 const { inferJobCategory } = require("../utils/jobCategoryClassifier");
@@ -275,16 +278,32 @@ exports.promoteUser = async (req, res) => {
   }
 };
 
-/** Fire-and-forget scraper -- responds immidiatly while scrape runs in background */
+exports.getScraperStatus = async (req, res) => {
+  try {
+    const status = await getScraperStatus();
+    res.json(status);
+  } catch (err) {
+    res.status(500).json({ message: "Failed to read scraper status" });
+  }
+};
+
+/** Starts scrape in background, or 409 if a run is already active. */
 
 exports.runScraper = async (req, res) => {
   try {
-    scrapeJobs()
-      .then(() => console.log("Manual scrape completed"))
-      .catch((err) => console.error("Manual scrape failed:", err.message));
+    const result = await startScrapeJobsInBackground({ reason: "manual" });
+    if (!result.started) {
+      return res.status(409).json({
+        message: "Scraper already running",
+        running: true,
+        skipKind: result.skipKind,
+        activeReason: result.activeReason ?? null,
+      });
+    }
 
     res.json({
       message: "Scraper started. Check back in a few minutes for new jobs",
+      running: true,
     });
   } catch (err) {
     res.status(500).json({ message: "Failed to start scraper" });

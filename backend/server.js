@@ -14,7 +14,13 @@ const cors = require("cors");
 const session = require("express-session");
 const passport = require("passport");
 const cron = require("node-cron");
-const { scrapeJobs } = require("./src/scraper/index");
+const { runScrapeJobs } = require("./src/jobs/scrapeRunner");
+const {
+  isStartupScraperEnabled,
+  shouldSkipStartupIfLockHeld,
+  getStartupScraperDelayMs,
+} = require("./src/jobs/scraperStartupPolicy");
+const { isScraperLockHeld } = require("./src/jobs/scraperLock");
 const { archiveOldJobs } = require("./src/jobs/archiveOldJobs");
 const { generalApiLimiter } = require("./src/middleware/rateLimit.middleware");
 const { getCache } = require("./src/cache");
@@ -101,9 +107,7 @@ app.get("/", (req, res) => {
 
 // ─── Scheduler ────────────────────────────────────── every hour when the app is running
 const scraperTask = cron.schedule("0 * * * *", async () => {
-  console.log("Running scheduled scraper...");
-  await scrapeJobs();
-  console.log("Scheduled scrape completed");
+  await runScrapeJobs({ reason: "cron" });
 });
 
 // Suppress node-cron warnings for past missed executions when the process was not running.
@@ -112,22 +116,23 @@ scraperTask.on("execution:missed", () => {
 });
 
 const PORT = process.env.PORT || 5000;
-const STARTUP_SCRAPER_DELAY_MS = Number(process.env.STARTUP_SCRAPER_DELAY_MS) || 10_000;
 
-function maybeRunStartupScraper() {
-  const onRender = Boolean(process.env.RENDER);
-  const enabled =
-    process.env.SCRAPER_ON_STARTUP === "true" ||
-    (onRender && process.env.SCRAPER_ON_STARTUP !== "false");
+async function maybeRunStartupScraper() {
+  if (!isStartupScraperEnabled()) return;
 
-  if (!enabled) return;
+  const delayMs = getStartupScraperDelayMs();
+  setTimeout(async () => {
+    if (shouldSkipStartupIfLockHeld() && (await isScraperLockHeld())) {
+      console.log(
+        "[scraper] Startup scrape skipped — distributed lock held (SCRAPER_SKIP_STARTUP_IF_LOCKED)",
+      );
+      return;
+    }
 
-  setTimeout(() => {
-    console.log("[scraper] Startup scrape after wake...");
-    scrapeJobs().catch((err) =>
+    runScrapeJobs({ reason: "startup" }).catch((err) =>
       console.error("[scraper] Startup scrape failed:", err.message || err),
     );
-  }, STARTUP_SCRAPER_DELAY_MS);
+  }, delayMs);
 }
 
 const server = app.listen(PORT, () => {
