@@ -14,6 +14,7 @@ const {
 const { inferJobCategory } = require("../utils/jobCategoryClassifier");
 const { normalizeWorkMode } = require("../utils/jobWorkMode");
 const { normalizeExperienceLevel } = require("../utils/jobExperienceLevel");
+const { sanitizeJobFields } = require("../utils/sanitizeText");
 
 function isTelegramJobSource(source) {
   if (!source) return false;
@@ -29,31 +30,36 @@ function telegramIngestFlags(parsed) {
   };
 }
 
-const jobFields = (parsed, postedAt) => ({
-  title: parsed.title,
-  company: parsed.company,
-  location: parsed.location,
-  salary: parsed.salary,
-  type: parsed.type,
-  description: parsed.description,
-  source: parsed.source,
-  category: inferJobCategory({
+const jobFields = (parsed, postedAt) => {
+  const safe = sanitizeJobFields({
     title: parsed.title,
-    description: parsed.description,
-    sourceCategory: parsed.sourceCategory || parsed.category || '',
-  }),
-  workMode: normalizeWorkMode(
-    parsed.workMode,
-    parsed.location,
-    parsed.description
-  ),
-  experienceLevel: normalizeExperienceLevel(parsed.experienceLevel, {
-    title: parsed.title,
-    description: parsed.description,
+    company: parsed.company,
+    location: parsed.location,
+    salary: parsed.salary,
     type: parsed.type,
-  }),
-  postedAt,
-});
+    description: parsed.description,
+  });
+  return {
+    ...safe,
+    source: parsed.source,
+    category: inferJobCategory({
+      title: safe.title,
+      description: safe.description,
+      sourceCategory: parsed.sourceCategory || parsed.category || "",
+    }),
+    workMode: normalizeWorkMode(
+      parsed.workMode,
+      safe.location,
+      safe.description,
+    ),
+    experienceLevel: normalizeExperienceLevel(parsed.experienceLevel, {
+      title: safe.title,
+      description: safe.description,
+      type: safe.type,
+    }),
+    postedAt,
+  };
+};
 
 async function findExistingJob(parsed, storedUrl) {
   const urls = new Set();

@@ -37,7 +37,8 @@
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
     "pdf-parse": "^2.4.5",
-    "playwright": "^1.61.0"
+    "playwright": "^1.61.0",
+    "xss": "^1.0.17"
   },
   "devDependencies": {
     "nodemon": "^3.1.14",

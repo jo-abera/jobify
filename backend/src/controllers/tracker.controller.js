@@ -17,6 +17,7 @@ const {
   writeFollowUpAt,
   dateFieldsMapForUser,
 } = require("../utils/trackerAppliedAt");
+const { LIMITS, sanitizeOptionalText } = require("../utils/sanitizeText");
 
 function parseOptionalDate(value, invalidMessage) {
   if (value === null || value === "") return null;
@@ -129,8 +130,7 @@ exports.updateStatus = async (req, res) => {
     }
 
     if (notes !== undefined) {
-      const trimmed = typeof notes === "string" ? notes.trim() : "";
-      data.notes = trimmed ? trimmed.slice(0, 2000) : null;
+      data.notes = sanitizeOptionalText(notes, LIMITS.notes);
     }
 
     if (
