@@ -7,7 +7,12 @@
 
 require("dotenv").config({ override: true });
 
-const path = require("path");
+const {
+  assertProductionSecrets,
+  getSessionSecret,
+} = require("./src/config/secrets");
+assertProductionSecrets();
+
 const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
@@ -72,18 +77,13 @@ app.use(express.urlencoded({ extended: true }));
 // sessions (keeping users logged in)
 app.use(
   session({
-    secret: process.env.JWT_SECRET || "dev-session-secret",
+    secret: getSessionSecret(),
     resave: false,
     saveUninitialized: false,
   }),
 );
 
 app.use(passport.initialize());
-
-app.use(
-  "/uploads/resumes",
-  express.static(path.join(__dirname, "uploads/resumes")),
-);
 
 /** Health checks — registered before /api rate limit (uptime pings). */
 app.get("/api/health", (_req, res) => {

@@ -187,7 +187,7 @@ Never commit `.env` files or real credentials to source control.
 - Each saved resume version is uploaded as a **raw** asset under `jobify/resumes/` (public id `{versionId}.{pdf|docx|txt}`).
 - The database stores the Cloudinary `secure_url` on `User` and `ResumeVersion`; view/download/scoring always go through the API (`GET /api/resume/current/file`, version file routes) so auth stays on your backend.
 - **Production:** set all three `CLOUDINARY_*` variables. Without them, resume upload returns **503**.
-- **Local development:** if Cloudinary is unset, files are written to `backend/uploads/resumes/` and served from `/uploads/resumes` (do not rely on this in production).
+- **Local development:** if Cloudinary is unset, files are written to `backend/uploads/resumes/` with a private `local:resume:…` reference; download only via `GET /api/resume/current/file` (JWT). There is no public `/uploads/resumes` static route.
 - Deleting a history entry removes the object from Cloudinary (or local disk) when that version is deleted.
 
 ### 3. Initialize Prisma
