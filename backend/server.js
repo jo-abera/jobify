@@ -14,7 +14,7 @@ const cors = require("cors");
 const session = require("express-session");
 const passport = require("passport");
 const cron = require("node-cron");
-const { scrapeJobs } = require("./src/scraper/index");
+const { runScrapeJobs } = require("./src/jobs/scrapeRunner");
 const { archiveOldJobs } = require("./src/jobs/archiveOldJobs");
 const { generalApiLimiter } = require("./src/middleware/rateLimit.middleware");
 const { getCache } = require("./src/cache");
@@ -101,9 +101,7 @@ app.get("/", (req, res) => {
 
 // ─── Scheduler ────────────────────────────────────── every hour when the app is running
 const scraperTask = cron.schedule("0 * * * *", async () => {
-  console.log("Running scheduled scraper...");
-  await scrapeJobs();
-  console.log("Scheduled scrape completed");
+  await runScrapeJobs({ reason: "cron" });
 });
 
 // Suppress node-cron warnings for past missed executions when the process was not running.
@@ -123,8 +121,7 @@ function maybeRunStartupScraper() {
   if (!enabled) return;
 
   setTimeout(() => {
-    console.log("[scraper] Startup scrape after wake...");
-    scrapeJobs().catch((err) =>
+    runScrapeJobs({ reason: "startup" }).catch((err) =>
       console.error("[scraper] Startup scrape failed:", err.message || err),
     );
   }, STARTUP_SCRAPER_DELAY_MS);

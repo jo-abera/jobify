@@ -6,7 +6,7 @@
  */
 
 const prisma = require("../config/db");
-const { scrapeJobs } = require("../scraper");
+const { runScrapeJobs } = require("../jobs/scrapeRunner");
 const { extractResumeText } = require('../utils/resumeParser');
 const { normalizeJobCategory, isValidJobCategory } = require("../constants/jobCategories");
 const { inferJobCategory } = require("../utils/jobCategoryClassifier");
@@ -279,8 +279,14 @@ exports.promoteUser = async (req, res) => {
 
 exports.runScraper = async (req, res) => {
   try {
-    scrapeJobs()
-      .then(() => console.log("Manual scrape completed"))
+    runScrapeJobs({ reason: "manual" })
+      .then((result) => {
+        if (result.skipped) {
+          console.log("[scraper] Manual run skipped (already active)");
+        } else {
+          console.log("Manual scrape completed");
+        }
+      })
       .catch((err) => console.error("Manual scrape failed:", err.message));
 
     res.json({
