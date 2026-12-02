@@ -11,6 +11,7 @@ const { extractResumeText } = require('../utils/resumeParser');
 const { normalizeJobCategory, isValidJobCategory } = require("../constants/jobCategories");
 const { inferJobCategory } = require("../utils/jobCategoryClassifier");
 const { sanitizeJobFields } = require("../utils/sanitizeText");
+const { invalidateJobsPublicCache } = require("../cache/jobsPublicCache");
 
 
 /** Build calandar-day buckets for the last 7 days (charts) */
@@ -156,6 +157,7 @@ exports.createJob = async (req, res) => {
         source: "manual",
       },
     });
+    await invalidateJobsPublicCache();
     res.status(201).json(job);
   } catch (err) {
     if (err.code === "P2002") {
@@ -175,6 +177,7 @@ exports.updateJob = async (req, res) => {
       data: sanitizeJobFields(req.body),
     });
 
+    await invalidateJobsPublicCache();
     res.json(job);
   } catch (err) {
     res.status(500).json({ message: "Failed to update job" });
@@ -187,6 +190,7 @@ exports.deleteJob = async (req, res) => {
   try {
     await prisma.savedJob.deleteMany({ where: { jobId: req.params.id } });
     await prisma.job.delete({ where: { id: req.params.id } });
+    await invalidateJobsPublicCache();
     res.json({ message: "job deleted successfully" });
   } catch (err) {
     res.status(500).json({ message: "Failed to delete job" });

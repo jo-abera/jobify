@@ -17,6 +17,7 @@ const cron = require("node-cron");
 const { scrapeJobs } = require("./src/scraper/index");
 const { archiveOldJobs } = require("./src/jobs/archiveOldJobs");
 const { generalApiLimiter } = require("./src/middleware/rateLimit.middleware");
+const { getCache } = require("./src/cache");
 
 require("./src/config/passport");
 
@@ -80,7 +81,8 @@ app.use(
 
 /** Health checks — registered before /api rate limit (uptime pings). */
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true });
+  const cache = getCache();
+  res.json({ ok: true, cache: cache.kind });
 });
 
 app.use("/api", generalApiLimiter);
@@ -128,10 +130,27 @@ function maybeRunStartupScraper() {
   }, STARTUP_SCRAPER_DELAY_MS);
 }
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
+  getCache();
   archiveOldJobs().catch((err) =>
     console.error("[jobs] Could not archive old jobs:", err.message || err),
   );
   maybeRunStartupScraper();
+});
+
+function closeRedisOnShutdown() {
+  const cache = getCache();
+  if (typeof cache.disconnect !== "function") {
+    process.exit(0);
+    return;
+  }
+  cache
+    .disconnect()
+    .catch(() => {})
+    .finally(() => process.exit(0));
+}
+
+process.on("SIGTERM", () => {
+  server.close(() => closeRedisOnShutdown());
 });

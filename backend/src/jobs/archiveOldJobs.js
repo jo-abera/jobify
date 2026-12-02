@@ -5,6 +5,7 @@
 
 const prisma = require("../config/db");
 const { jobListingSince, LISTING_DAYS } = require("../utils/jobListingWindow");
+const { invalidateJobsPublicCache } = require("../cache/jobsPublicCache");
 
 async function archiveOldJobs() {
   const oldestAllowedDate = jobListingSince();
@@ -20,6 +21,7 @@ async function archiveOldJobs() {
     console.log(
       `[jobs] Archived ${count} job(s) (older than ${LISTING_DAYS} days)`,
     );
+    await invalidateJobsPublicCache();
   }
 
   return count;
