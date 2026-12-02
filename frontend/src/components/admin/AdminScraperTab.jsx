@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getTelegramConfig } from '../../api/admin.api';
+import { getTelegramConfig, runTelegramPublish } from '../../api/admin.api';
 
 const STORAGE_KEY = 'jobify-last-scraper-run';
 
@@ -25,7 +25,13 @@ function formatDateTime(iso) {
   });
 }
 
-function RunButton({ running, onClick, className = '' }) {
+function RunButton({
+  running,
+  onClick,
+  className = '',
+  idleLabel = 'Run scraper now',
+  runningLabel = 'Starting…',
+}) {
   return (
     <button
       type="button"
@@ -33,7 +39,7 @@ function RunButton({ running, onClick, className = '' }) {
       disabled={running}
       className={`btn-brand rounded-xl px-6 py-2.5 font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
     >
-      {running ? 'Starting scraper…' : 'Run scraper now'}
+      {running ? runningLabel : idleLabel}
     </button>
   );
 }
@@ -72,16 +78,42 @@ export default function AdminScraperTab({ onRun }) {
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
   const [telegram, setTelegram] = useState(null);
+  const [publishing, setPublishing] = useState(false);
+  const [publishMessage, setPublishMessage] = useState('');
+  const [publishError, setPublishError] = useState(false);
   const [lastRun, setLastRun] = useState(() => {
     if (typeof window === 'undefined') return null;
     return localStorage.getItem(STORAGE_KEY);
   });
 
-  useEffect(() => {
+  const refreshTelegram = () =>
     getTelegramConfig()
       .then((res) => setTelegram(res.data))
       .catch(() => setTelegram(null));
+
+  useEffect(() => {
+    refreshTelegram();
   }, []);
+
+  const handlePublish = async () => {
+    setPublishing(true);
+    setPublishMessage('');
+    setPublishError(false);
+    try {
+      const res = await runTelegramPublish();
+      setPublishMessage(res.data.message);
+      setTimeout(refreshTelegram, 2000);
+    } catch (err) {
+      setPublishError(true);
+      setPublishMessage(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Failed to start Telegram publish.',
+      );
+    } finally {
+      setPublishing(false);
+    }
+  };
 
   const handleRun = async () => {
     setRunning(true);
@@ -166,6 +198,23 @@ export default function AdminScraperTab({ onRun }) {
             Jobs waiting for channel post:{' '}
             <span className="font-semibold text-text-primary">{telegram.pendingPublishCount}</span>
           </p>
+        )}
+        <div className="mt-5 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+          <RunButton
+            running={publishing}
+            onClick={handlePublish}
+            className="sm:min-w-[12rem]"
+            idleLabel="Publish to channel"
+            runningLabel="Publishing…"
+          />
+          <span className="text-xs text-text-muted">
+            Posts up to 10 pending jobs with a View &amp; Apply button (cron when publish is on).
+          </span>
+        </div>
+        {publishMessage && (
+          <div className="mt-3">
+            <StatusMessage message={publishMessage} isError={publishError} />
+          </div>
         )}
       </div>
 

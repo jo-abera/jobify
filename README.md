@@ -52,6 +52,7 @@ Sign in on the live site, then open **/admin** for the admin dashboard.
 
 - Admin dashboard for jobs, users, statistics, and manual scraping
 - Telegram job scraping with hourly scheduling
+- Outbound Telegram channel posts (cron + admin/manual) with dedup and View & Apply deep link
 - Employer names and locations normalized from scraped text; categories inferred when posts omit them
 
 ### UI

@@ -24,3 +24,4 @@ export const getScraperStatus = () => api.get('/api/admin/scraper/status')
 export const runScraper = () => api.post('/api/admin/scraper/run')
 
 export const getTelegramConfig = () => api.get('/api/admin/telegram/config')
+export const runTelegramPublish = () => api.post('/api/admin/telegram/publish')

@@ -1,0 +1,143 @@
+/**
+ * Post pending jobs to the Jobify Telegram channel with dedup + inline CTA.
+ */
+
+const {
+  getTelegramChannelId,
+  getTelegramJobStartUrl,
+  isTelegramPublishConfigured,
+  getTelegramPublishBatchLimit,
+} = require("../config/telegram");
+const { getTelegramBot } = require("../utils/telegramBot");
+const {
+  findJobsPendingTelegramPublish,
+  markJobPostedToTelegramChannelIfUnset,
+} = require("./telegramChannelPublishStore");
+
+const DESCRIPTION_EXCERPT_LEN = 280;
+
+function escapeHtml(text) {
+  return String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function excerptDescription(description) {
+  const flat = String(description || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (flat.length <= DESCRIPTION_EXCERPT_LEN) return flat;
+  return `${flat.slice(0, DESCRIPTION_EXCERPT_LEN - 1)}…`;
+}
+
+function buildChannelPostHtml(job) {
+  const lines = [
+    `<b>${escapeHtml(job.title)}</b>`,
+    `${escapeHtml(job.company)} · ${escapeHtml(job.location)}`,
+    `${escapeHtml(job.category)} · ${escapeHtml(job.workMode)} · ${escapeHtml(job.type)}`,
+  ];
+  if (job.salary) {
+    lines.push(escapeHtml(job.salary));
+  }
+  const excerpt = excerptDescription(job.description);
+  if (excerpt) {
+    lines.push("");
+    lines.push(escapeHtml(excerpt));
+  }
+  lines.push("");
+  lines.push("<i>New on Jobify — tap View &amp; Apply</i>");
+  return lines.join("\n");
+}
+
+async function publishJobToChannel(job, bot) {
+  const channelId = getTelegramChannelId();
+  const startUrl = getTelegramJobStartUrl(job.id);
+  if (!startUrl) {
+    throw new Error("TELEGRAM_BOT_USERNAME is required for View & Apply deep link");
+  }
+
+  const text = buildChannelPostHtml(job);
+  const sent = await bot.sendMessage(channelId, text, {
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "View & Apply", url: startUrl }],
+      ],
+    },
+  });
+
+  const marked = await markJobPostedToTelegramChannelIfUnset(
+    job.id,
+    sent.message_id,
+  );
+  if (!marked) {
+    console.warn(
+      `[telegram-publish] Job ${job.id} already marked posted — channel message ${sent.message_id} may be duplicate`,
+    );
+  }
+  return { jobId: job.id, messageId: sent.message_id, marked };
+}
+
+/**
+ * @param {{ limit?: number, reason?: string }} [options]
+ */
+async function runTelegramChannelPublish({
+  limit,
+  reason = "manual",
+} = {}) {
+  if (!isTelegramPublishConfigured()) {
+    return {
+      skipped: true,
+      reason: "not_configured",
+      posted: 0,
+      failed: 0,
+    };
+  }
+
+  const batchLimit = limit ?? getTelegramPublishBatchLimit();
+  const jobs = await findJobsPendingTelegramPublish({ limit: batchLimit });
+  if (jobs.length === 0) {
+    console.log(`[telegram-publish] Nothing to post (reason=${reason})`);
+    return { skipped: false, posted: 0, failed: 0, pending: 0 };
+  }
+
+  const bot = await getTelegramBot();
+  let posted = 0;
+  let failed = 0;
+
+  for (const job of jobs) {
+    try {
+      const result = await publishJobToChannel(job, bot);
+      if (result.marked) posted += 1;
+      console.log(
+        `[telegram-publish] Posted job=${job.id} messageId=${result.messageId}`,
+      );
+      await delayBetweenPosts();
+    } catch (err) {
+      failed += 1;
+      console.error(
+        `[telegram-publish] Failed job=${job.id}:`,
+        err.message || err,
+      );
+    }
+  }
+
+  console.log(
+    `[telegram-publish] Done reason=${reason} posted=${posted} failed=${failed}`,
+  );
+  return { skipped: false, posted, failed, attempted: jobs.length };
+}
+
+function delayBetweenPosts() {
+  const ms = Number(process.env.TELEGRAM_PUBLISH_DELAY_MS);
+  const wait = Number.isFinite(ms) && ms > 0 ? ms : 400;
+  return new Promise((resolve) => setTimeout(resolve, wait));
+}
+
+module.exports = {
+  buildChannelPostHtml,
+  publishJobToChannel,
+  runTelegramChannelPublish,
+};

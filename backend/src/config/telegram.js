@@ -45,6 +45,12 @@ function getTelegramPublishCron() {
   return raw || "5 * * * *";
 }
 
+function getTelegramPublishBatchLimit() {
+  const n = Number(process.env.TELEGRAM_PUBLISH_BATCH_LIMIT);
+  if (n > 0) return Math.min(25, Math.floor(n));
+  return 10;
+}
+
 /** Deep link for channel inline button → bot /start job_<uuid> */
 function getTelegramJobStartUrl(jobId) {
   const bot = getTelegramBotUsername();
@@ -96,7 +102,7 @@ function logTelegramConfigOnStartup() {
   if (snap.publishEnabled) {
     if (snap.publishConfigured) {
       console.log(
-        `[telegram] Publish enabled — cron "${snap.publishCron}" (scheduler in task 3)`,
+        `[telegram] Publish enabled — cron "${snap.publishCron}"`,
       );
     } else {
       console.warn(
@@ -114,6 +120,7 @@ module.exports = {
   isTelegramPublishConfigured,
   isTelegramPublishEnabled,
   getTelegramPublishCron,
+  getTelegramPublishBatchLimit,
   getTelegramJobStartUrl,
   getTelegramAdminSnapshot,
   logTelegramConfigOnStartup,

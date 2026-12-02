@@ -8,32 +8,8 @@ const {
 } = require("../utils/companyProfile");
 const { saveScrapedJob } = require("./saveScrapedJob");
 const { normalizeJobLocation } = require("../utils/jobLocation");
-const {
-  getTelegramBotToken,
-  isTelegramBotConfigured,
-} = require("../config/telegram");
-
-// Will hold the Telegram bot instance once created (singleton pattern)
-let bot;
-
-// Creates (or reuses) a single Telegram bot instance
-// Using a singleton avoids creating a new bot connection every time it's needed
-async function getTelegramBot() {
-  if (!isTelegramBotConfigured()) {
-    throw new Error("TELEGRAM_BOT_TOKEN is not configured");
-  }
-  if (!bot) {
-    // node-telegram-bot-api is an ESM-only module, so it must be dynamically imported
-    // even inside a CommonJS (require-based) file
-    const telegramModule = await import("node-telegram-bot-api");
-    const TelegramBot = telegramModule.default || telegramModule;
-
-    // polling: false because we're NOT listening for live messages/commands here —
-    // we only use the bot to fetch chat info, not to receive updates
-    bot = new TelegramBot(getTelegramBotToken(), { polling: false });
-  }
-  return bot;
-}
+const { isTelegramBotConfigured } = require("../config/telegram");
+const { getTelegramBot } = require("../utils/telegramBot");
 
 // List of Telegram channel usernames to scrape for job postings
 // Each comment is just a human-readable label for the channel
@@ -216,7 +192,7 @@ async function scrapeChannel(channel) {
     console.log(`Scraping Telegram channel: ${channel}`);
 
     if (isTelegramBotConfigured()) {
-      bot = await getTelegramBot();
+      const bot = await getTelegramBot();
       const chat = await bot.getChat(channel);
       console.log(`Connected to: ${chat.title}`);
     }

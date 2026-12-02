@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "cache:smoke": "node scripts/smoke-cache.js",
-    "cloudinary:backup": "node scripts/run-cloudinary-backup.js"
+    "cloudinary:backup": "node scripts/run-cloudinary-backup.js",
+    "telegram:publish": "node scripts/run-telegram-publish.js"
   },
   "keywords": [],
   "author": "",

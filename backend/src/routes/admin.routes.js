@@ -33,5 +33,6 @@ router.get("/scraper/status", adminController.getScraperStatus);
 router.post("/scraper/run", adminController.runScraper);
 
 router.get("/telegram/config", adminController.getTelegramConfig);
+router.post("/telegram/publish", adminController.runTelegramPublish);
 
 module.exports = router;
