@@ -26,6 +26,7 @@ const { WORK_MODES } = require("../constants/workModes");
 const { EXPERIENCE_LEVELS } = require("../constants/experienceLevels");
 const { JOB_CATEGORIES } = require("../constants/jobCategories");
 const { sanitizeJobFields } = require("../utils/sanitizeText");
+const { withJobsPublicCache } = require("../cache/jobsPublicCache");
 
 // exports.getAllJobs = async (req, res) => {
 //   try {
@@ -56,13 +57,15 @@ const { sanitizeJobFields } = require("../utils/sanitizeText");
 
 exports.getFilterOptions = async (_req, res) => {
   try {
-    res.json({
+    const { body, cacheHit } = await withJobsPublicCache("filters", "_", async () => ({
       categories: JOB_CATEGORIES,
       workModes: WORK_MODES,
       experienceLevels: EXPERIENCE_LEVELS,
       sourceSites: SOURCE_SITE_OPTIONS,
       postedWithinDays: [1, 3, 7, 14, 30].filter((d) => d <= MAX_POSTED_WITHIN_DAYS),
-    });
+    }));
+    res.setHeader("X-Cache", cacheHit ? "HIT" : "MISS");
+    res.json(body);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to load filter options" });
@@ -77,30 +80,39 @@ exports.getCategoryCounts = async (req, res) => {
     delete query.page;
     delete query.limit;
 
-    const where = buildJobListFilters(query);
+    const { body, cacheHit } = await withJobsPublicCache(
+      "category-counts",
+      query,
+      async () => {
+        const where = buildJobListFilters(query);
 
-    const grouped = await prisma.job.groupBy({
-      by: ["category"],
-      where,
-      _count: { _all: true },
-    });
+        const grouped = await prisma.job.groupBy({
+          by: ["category"],
+          where,
+          _count: { _all: true },
+        });
 
-    const byCategory = Object.fromEntries(
-      JOB_CATEGORIES.map((name) => [name, 0])
-    );
-    let total = 0;
+        const byCategory = Object.fromEntries(
+          JOB_CATEGORIES.map((name) => [name, 0])
+        );
+        let total = 0;
 
-    for (const row of grouped) {
-      const count = row._count._all;
-      if (byCategory[row.category] !== undefined) {
-        byCategory[row.category] = count;
-      } else {
-        byCategory.Other = (byCategory.Other || 0) + count;
+        for (const row of grouped) {
+          const count = row._count._all;
+          if (byCategory[row.category] !== undefined) {
+            byCategory[row.category] = count;
+          } else {
+            byCategory.Other = (byCategory.Other || 0) + count;
+          }
+          total += count;
+        }
+
+        return { total, byCategory };
       }
-      total += count;
-    }
+    );
 
-    res.json({ total, byCategory });
+    res.setHeader("X-Cache", cacheHit ? "HIT" : "MISS");
+    res.json(body);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to load category counts" });
@@ -111,30 +123,39 @@ exports.getAllJobs = async (req, res) => {
   try {
     const { page = 1, limit = 15 } = req.query;
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
-    const where = buildJobListFilters(req.query);
+    const { body, cacheHit } = await withJobsPublicCache(
+      "list",
+      req.query,
+      async () => {
+        const skip = (parseInt(page) - 1) * parseInt(limit);
+        const where = buildJobListFilters(req.query);
 
-    const [jobs, total] = await Promise.all([
-      prisma.job.findMany({
-        where,
-        orderBy: { postedAt: "desc" },
-        skip,
-        take: parseInt(limit),
-      }),
-      prisma.job.count({ where }),
-    ]);
+        const [jobs, total] = await Promise.all([
+          prisma.job.findMany({
+            where,
+            orderBy: { postedAt: "desc" },
+            skip,
+            take: parseInt(limit),
+          }),
+          prisma.job.count({ where }),
+        ]);
 
-    res.json({
-      jobs,
-      pagination: {
-        total,
-        page: parseInt(page),
-        limit: parseInt(limit),
-        totalPages: Math.ceil(total / parseInt(limit)),
-        hasNext: parseInt(page) < Math.ceil(total / parseInt(limit)),
-        hasPrev: parseInt(page) > 1,
-      },
-    });
+        return {
+          jobs,
+          pagination: {
+            total,
+            page: parseInt(page),
+            limit: parseInt(limit),
+            totalPages: Math.ceil(total / parseInt(limit)),
+            hasNext: parseInt(page) < Math.ceil(total / parseInt(limit)),
+            hasPrev: parseInt(page) > 1,
+          },
+        };
+      }
+    );
+
+    res.setHeader("X-Cache", cacheHit ? "HIT" : "MISS");
+    res.json(body);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to fetch jobs" });
@@ -155,16 +176,25 @@ exports.getJobsByIds = async (req, res) => {
       return res.json({ jobs: [] });
     }
 
-    const rows = await prisma.job.findMany({
-      where: {
-        id: { in: ids },
-        ...postedAtListingFilter(),
-      },
-    });
-    const byId = new Map(rows.map((job) => [job.id, job]));
-    const jobs = ids.map((id) => byId.get(id)).filter(Boolean);
+    const cacheIdentity = ids.join(",");
+    const { body, cacheHit } = await withJobsPublicCache(
+      "by-ids",
+      cacheIdentity,
+      async () => {
+        const rows = await prisma.job.findMany({
+          where: {
+            id: { in: ids },
+            ...postedAtListingFilter(),
+          },
+        });
+        const byId = new Map(rows.map((job) => [job.id, job]));
+        const jobs = ids.map((id) => byId.get(id)).filter(Boolean);
+        return { jobs };
+      }
+    );
 
-    res.json({ jobs });
+    res.setHeader("X-Cache", cacheHit ? "HIT" : "MISS");
+    res.json(body);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to fetch jobs" });
@@ -173,14 +203,26 @@ exports.getJobsByIds = async (req, res) => {
 
 exports.getJobById = async (req, res) => {
   try {
-    const job = await prisma.job.findUnique({
-      where: { id: req.params.id },
-    });
-    if (!job) return res.status(404).json({ message: "Job not found" });
-    if (!isPublicListingJob(job)) {
+    const { body, cacheHit } = await withJobsPublicCache(
+      "detail",
+      req.params.id,
+      async () => {
+        const job = await prisma.job.findUnique({
+          where: { id: req.params.id },
+        });
+        if (!job || !isPublicListingJob(job)) {
+          return { __notFound: true };
+        }
+        return job;
+      }
+    );
+
+    if (body && body.__notFound) {
       return res.status(404).json({ message: "Job not found" });
     }
-    res.json(job);
+
+    res.setHeader("X-Cache", cacheHit ? "HIT" : "MISS");
+    res.json(body);
   } catch (err) {
     console.error(err); // developer log
     res.status(500).json({ message: "Failed to fetch job" });
@@ -261,21 +303,26 @@ exports.deleteJob = async (req, res) => {
 
 exports.getStats = async (req, res) => {
   try {
-    const listingWhere = postedAtListingFilter();
-    const [totalJobs, companies] = await Promise.all([
-      prisma.job.count({ where: listingWhere }),
-      prisma.job.findMany({
-        where: listingWhere,
-        select: { company: true },
-        distinct: ["company"],
-      }),
-    ]);
-    const userCount = await prisma.user.count();
-    res.json({
-      totalJobs,
-      companiesTracked: companies.length,
-      jobSeekers: userCount,
+    const { body, cacheHit } = await withJobsPublicCache("stats", "_", async () => {
+      const listingWhere = postedAtListingFilter();
+      const [totalJobs, companies] = await Promise.all([
+        prisma.job.count({ where: listingWhere }),
+        prisma.job.findMany({
+          where: listingWhere,
+          select: { company: true },
+          distinct: ["company"],
+        }),
+      ]);
+      const userCount = await prisma.user.count();
+      return {
+        totalJobs,
+        companiesTracked: companies.length,
+        jobSeekers: userCount,
+      };
     });
+
+    res.setHeader("X-Cache", cacheHit ? "HIT" : "MISS");
+    res.json(body);
   } catch (err) {
     res.status(500).json({ message: "Failed to fetch stats" });
   }
