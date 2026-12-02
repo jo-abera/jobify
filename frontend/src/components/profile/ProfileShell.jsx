@@ -1,9 +1,8 @@
-export const PROFILE_TAB_IDS = ['career', 'resume', 'preferences', 'security'];
+export const PROFILE_TAB_IDS = ['career', 'preferences', 'security'];
 export const ADMIN_PROFILE_TAB_IDS = ['account', 'security'];
 
 const TABS = [
   { id: 'career', label: 'Career Profile' },
-  { id: 'resume', label: 'Resume' },
   { id: 'preferences', label: 'Job Preferences' },
   { id: 'security', label: 'Account Security' },
 ];
