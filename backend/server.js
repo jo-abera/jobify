@@ -27,6 +27,12 @@ const {
 } = require("./src/jobs/scraperStartupPolicy");
 const { isScraperLockHeld } = require("./src/jobs/scraperLock");
 const { archiveOldJobs } = require("./src/jobs/archiveOldJobs");
+const { runCloudinaryBackup } = require("./src/jobs/cloudinaryBackup");
+const {
+  isCloudinaryBackupEnabled,
+  getCloudinaryBackupCron,
+} = require("./src/jobs/cloudinaryBackupConfig");
+const { isConfigured: isCloudinaryConfigured } = require("./src/utils/cloudinary");
 const { generalApiLimiter } = require("./src/middleware/rateLimit.middleware");
 const { getCache } = require("./src/cache");
 
@@ -115,6 +121,44 @@ scraperTask.on("execution:missed", () => {
   // no-op: missed runs are ignored when the app was inactive
 });
 
+let cloudinaryBackupRunning = false;
+
+async function runScheduledCloudinaryBackup() {
+  if (cloudinaryBackupRunning) {
+    console.log("[cloudinary-backup] Skipped — previous run still in progress");
+    return;
+  }
+  cloudinaryBackupRunning = true;
+  try {
+    await runCloudinaryBackup();
+  } catch (err) {
+    console.error(
+      "[cloudinary-backup] Scheduled run failed:",
+      err.message || err,
+    );
+  } finally {
+    cloudinaryBackupRunning = false;
+  }
+}
+
+function scheduleCloudinaryBackup() {
+  if (!isCloudinaryBackupEnabled()) return;
+
+  if (!isCloudinaryConfigured()) {
+    console.warn(
+      "[cloudinary-backup] CLOUDINARY_BACKUP_ENABLED but Cloudinary env is incomplete — not scheduling",
+    );
+    return;
+  }
+
+  const expression = getCloudinaryBackupCron();
+  const backupTask = cron.schedule(expression, () => {
+    runScheduledCloudinaryBackup();
+  });
+  backupTask.on("execution:missed", () => {});
+  console.log(`[cloudinary-backup] Scheduled (${expression})`);
+}
+
 const PORT = process.env.PORT || 5000;
 
 async function maybeRunStartupScraper() {
@@ -142,6 +186,7 @@ const server = app.listen(PORT, () => {
     console.error("[jobs] Could not archive old jobs:", err.message || err),
   );
   maybeRunStartupScraper();
+  scheduleCloudinaryBackup();
 });
 
 function closeRedisOnShutdown() {

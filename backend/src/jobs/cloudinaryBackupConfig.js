@@ -1,5 +1,5 @@
 /**
- * Env for lightweight Cloudinary asset backups (task 2+ wires cron).
+ * Env for lightweight Cloudinary asset backups (weekly cron when enabled).
  *
  *   CLOUDINARY_BACKUP_ENABLED=true
  *   CLOUDINARY_BACKUP_RETAIN_DAYS=28
