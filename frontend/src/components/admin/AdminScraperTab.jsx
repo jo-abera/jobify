@@ -99,10 +99,38 @@ export default function AdminScraperTab({ onRun }) {
     setPublishing(true);
     setPublishMessage('');
     setPublishError(false);
+    const pendingBefore = telegram?.pendingPublishCount;
     try {
       const res = await runTelegramPublish();
       setPublishMessage(res.data.message);
-      setTimeout(refreshTelegram, 2000);
+
+      let confirmed = false;
+      for (let i = 0; i < 20; i += 1) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const cfg = await getTelegramConfig();
+        setTelegram(cfg.data);
+        const stillRunning = cfg.data.publishStatus?.running;
+        const pendingAfter = cfg.data.pendingPublishCount;
+        if (
+          typeof pendingBefore === 'number' &&
+          typeof pendingAfter === 'number' &&
+          pendingAfter < pendingBefore
+        ) {
+          const sent = pendingBefore - pendingAfter;
+          setPublishMessage(
+            `Sent ${sent} job(s) to @${cfg.data.channelId?.replace(/^@/, '') || 'jobify_jobs'}. Check the channel.`,
+          );
+          confirmed = true;
+          break;
+        }
+        if (!stillRunning && i >= 2) break;
+      }
+      if (!confirmed && typeof pendingBefore === 'number') {
+        setPublishMessage(
+          (m) =>
+            `${m} If the queue did not drop, check Render logs for [telegram-publish] Failed.`,
+        );
+      }
     } catch (err) {
       setPublishError(true);
       setPublishMessage(
