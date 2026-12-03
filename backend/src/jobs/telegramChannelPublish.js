@@ -16,6 +16,8 @@ const {
   markJobPostedToTelegramChannelIfUnset,
 } = require("./telegramChannelPublishStore");
 
+const { formatPostedDate } = require("../utils/formatPostedDate");
+
 const DESCRIPTION_EXCERPT_LEN = 280;
 
 function escapeHtml(text) {
@@ -41,6 +43,10 @@ function buildChannelPostHtml(job) {
   ];
   if (job.salary) {
     lines.push(escapeHtml(job.salary));
+  }
+  const postedLabel = formatPostedDate(job.postedAt);
+  if (postedLabel) {
+    lines.push(`Posted ${escapeHtml(postedLabel)}`);
   }
   const excerpt = excerptDescription(job.description);
   if (excerpt) {

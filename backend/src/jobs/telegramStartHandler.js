@@ -10,6 +10,7 @@ const {
   buildJobWebUrl,
   isTelegramInlineButtonUrl,
 } = require("../utils/telegramViewApplyUrl");
+const { formatPostedDate } = require("../utils/formatPostedDate");
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -90,9 +91,11 @@ async function handleStartCommand(bot, msg, payload) {
   const applyUrl = await resolveChannelCtaUrl(job);
   const webUrl = buildJobWebUrl(job.id);
 
+  const posted = formatPostedDate(job.postedAt);
   const lines = [
     `<b>${escapeHtml(job.title)}</b>`,
     `${escapeHtml(job.company)} · ${escapeHtml(job.location)}`,
+    ...(posted ? [`Posted ${escapeHtml(posted)}`] : []),
     "",
     "Apply below or open this job on Jobify to save and match your resume.",
   ];
