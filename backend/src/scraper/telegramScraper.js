@@ -132,7 +132,7 @@ function parseJobMessage(text, channelName, messageUrl, htmlApplyLink = null) {
   const clean = (str, limit = 150) =>
     str
       ?.trim()
-      .replace(/[▪️•✅⏹️💧🎈❗️📌🔻★○●■✔♦🎴]/g, "")
+      .replace(/[▪️•✅⏹️💧🎈❗️📌🔻★○●■✔♦🎴📣🔴🟢]/g, "")
       .replace(/__+/g, "")
       .replace(/\s+/g, " ")
       .trim()

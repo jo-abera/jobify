@@ -18,8 +18,11 @@ const {
 const { selectJobsForChannelPublish } = require("../utils/telegramPublishJobFilter");
 
 const { formatPostedDate } = require("../utils/formatPostedDate");
-
-const DESCRIPTION_EXCERPT_LEN = 280;
+const {
+  displayTitleForChannel,
+  formatChannelExcerpt,
+  stripChannelDecorations,
+} = require("../utils/telegramPostFormat");
 
 function escapeHtml(text) {
   return String(text || "")
@@ -28,34 +31,31 @@ function escapeHtml(text) {
     .replace(/>/g, "&gt;");
 }
 
-function excerptDescription(description) {
-  const flat = String(description || "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (flat.length <= DESCRIPTION_EXCERPT_LEN) return flat;
-  return `${flat.slice(0, DESCRIPTION_EXCERPT_LEN - 1)}…`;
-}
-
 function buildChannelPostHtml(job) {
+  const title = displayTitleForChannel(job);
+  const company = stripChannelDecorations(job.company);
+  const location = stripChannelDecorations(job.location);
+
   const lines = [
-    `<b>${escapeHtml(job.title)}</b>`,
-    `${escapeHtml(job.company)} · ${escapeHtml(job.location)}`,
+    `<b>${escapeHtml(title)}</b>`,
+    `${escapeHtml(company)} · ${escapeHtml(location)}`,
     `${escapeHtml(job.category)} · ${escapeHtml(job.workMode)} · ${escapeHtml(job.type)}`,
   ];
-  if (job.salary) {
-    lines.push(escapeHtml(job.salary));
+  const salary = job.salary ? stripChannelDecorations(job.salary) : null;
+  if (salary) {
+    lines.push(escapeHtml(salary));
   }
   const postedLabel = formatPostedDate(job.postedAt);
   if (postedLabel) {
     lines.push(`Posted ${escapeHtml(postedLabel)}`);
   }
-  const excerpt = excerptDescription(job.description);
+  const excerpt = formatChannelExcerpt(job.description);
   if (excerpt) {
     lines.push("");
     lines.push(escapeHtml(excerpt));
   }
   lines.push("");
-  lines.push("<i>New on Jobify — tap View &amp; Apply</i>");
+  lines.push("<i>Jobify listing — View &amp; Apply for employer details</i>");
   return lines.join("\n");
 }
 
