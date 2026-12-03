@@ -1,0 +1,15 @@
+const GOOGLE_PLACEHOLDER_PASSWORD = "GOOGLE_OAUTH_NO_PASSWORD";
+const TELEGRAM_PLACEHOLDER_PASSWORD = "TELEGRAM_OAUTH_NO_PASSWORD";
+
+function isOAuthOnlyPassword(password) {
+  return (
+    password === GOOGLE_PLACEHOLDER_PASSWORD ||
+    password === TELEGRAM_PLACEHOLDER_PASSWORD
+  );
+}
+
+module.exports = {
+  GOOGLE_PLACEHOLDER_PASSWORD,
+  TELEGRAM_PLACEHOLDER_PASSWORD,
+  isOAuthOnlyPassword,
+};

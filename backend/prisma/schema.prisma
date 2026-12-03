@@ -16,6 +16,8 @@ model User {
   role                 String     @default("user") // "user" | "admin"
   isBanned             Boolean    @default(false)
   googleId             String?
+  telegramId           String?    @unique
+  telegramUsername     String?
   avatar               String?
   location             String?
   phone                String?
@@ -79,13 +81,18 @@ model Job {
   source            String     @default("manual") // manual | scraper URL | company site
   postedAt          DateTime   @default(now())
   isArchived        Boolean    @default(false) // hidden from public listings; data retained
-  postedToTelegram  Boolean    @default(false) // whether this row was published to a Telegram channel
+  postedToTelegram  Boolean    @default(false) // legacy name: scraped from external Telegram channel (inbound)
+  telegramChannelPosted      Boolean    @default(false) // posted to Jobify outbound Telegram channel
+  telegramChannelPostedAt    DateTime?
+  telegramChannelMessageId   String? // Bot API message_id — prevents reposting the same job
+  telegramBotStarts          Int        @default(0) // bot /start job_<id> attribution
   savedBy           SavedJob[]
 
   @@index([category])
   @@index([workMode])
   @@index([experienceLevel])
   @@index([isArchived])
+  @@index([telegramChannelPosted])
 }
 
 // User bookmark + application pipeline status (kanban).

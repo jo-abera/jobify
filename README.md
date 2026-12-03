@@ -52,6 +52,9 @@ Sign in on the live site, then open **/admin** for the admin dashboard.
 
 - Admin dashboard for jobs, users, statistics, and manual scraping
 - Telegram job scraping with hourly scheduling
+- Outbound Telegram channel posts (cron + admin/manual) with dedup; View & Apply links to employer / Afriwork apply URLs
+- Bot `/start job_<id>` for attribution (optional deep links); Jobify web opens with `utm_source=telegram` when using Open on Jobify (HTTPS)
+- **Telegram Login** widget on Login/Register (`/setdomain` in @BotFather for your frontend URL)
 - Employer names and locations normalized from scraped text; categories inferred when posts omit them
 
 ### UI
@@ -229,7 +232,11 @@ The frontend uses `http://localhost:5000` by default. To point it at another bac
 
 ```env
 VITE_API_URL=http://localhost:5000
+# Same bot as backend (Login widget only — not the API token)
+VITE_TELEGRAM_BOT_USERNAME=JobifyJobsBot
 ```
+
+**Telegram Login widget** — Telegram checks the browser hostname against the domain linked to your bot. In **@BotFather**: send `/setdomain`, choose **JobifyJobsBot** (or your bot), then enter only the hostname, e.g. `your-app.vercel.app` (no `https://`, path, or port). The login page must be opened on that same host. **`localhost` is not accepted**; local dev shows a short note instead of the widget. To test locally, use an HTTPS tunnel (ngrok, Cloudflare Tunnel), set `/setdomain` to the tunnel hostname, open the app at that URL, and set `VITE_TELEGRAM_LOGIN_FORCE=true` if needed.
 
 Vite environment variables are embedded during the build, so rebuild after changing them.
 
@@ -257,7 +264,7 @@ The backend scraper reads recent posts from configured public Telegram channels 
 
 The public jobs endpoint filters records to the last seven days and orders them by `postedAt` descending. Telegram publication timestamps are stored when available. Posts without an external application URL use a unique Telegram message URL so they do not overwrite other posts from the same channel.
 
-Each scraped job gets a **`category`** (Engineering, Sales, Marketing, etc.): the parser reads labels such as `Category:`, `Department:`, `Industry:`, or `Sector:` when present; otherwise `jobCategoryClassifier` infers from title and description. Re-scraping updates category with the latest post text and sets **`postedToTelegram: true`** and **`isArchived: false`** for Telegram-sourced rows so they stay visible after a fresh ingest. Jobs older than the listing window are **archived** (`isArchived: true`), not deleted. Employer **`company`** names and **`location`** fields are normalized on ingest for listing, filtering, and company pages.
+Each scraped job gets a **`category`** (Engineering, Sales, Marketing, etc.): the parser reads labels such as `Category:`, `Department:`, `Industry:`, or `Sector:` when present; otherwise `jobCategoryClassifier` infers from title and description. Re-scraping updates category with the latest post text and sets **`postedToTelegram: true`** (inbound scrape marker) and **`isArchived: false`** for Telegram-sourced rows so they stay visible after a fresh ingest. Outbound posts to your Jobify channel use **`telegramChannelPosted`**, **`telegramChannelPostedAt`**, and **`telegramChannelMessageId`** so the publish cron never duplicates listings. Jobs older than the listing window are **archived** (`isArchived: true`), not deleted. Employer **`company`** names and **`location`** fields are normalized on ingest for listing, filtering, and company pages.
 
 An administrator can also start a scrape manually from the admin dashboard.
 

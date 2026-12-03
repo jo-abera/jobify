@@ -6,6 +6,10 @@ import api from './axios'
 
 export const register = (data) => api.post('/api/auth/register', data)
 export const login = (data) => api.post('/api/auth/login', data)
+export const loginWithTelegram = (telegramUser) =>
+  api.post('/api/auth/telegram/login', telegramUser)
+export const getTelegramWidgetConfig = () =>
+  api.get('/api/auth/telegram/widget-config')
 export const logout = () => api.post('/api/auth/logout')
 export const getMe = () => api.get('/api/auth/me')
 export const forgotPassword = (data) => api.post('/api/auth/forgot-password', data)

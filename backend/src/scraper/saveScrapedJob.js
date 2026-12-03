@@ -21,7 +21,7 @@ function isTelegramJobSource(source) {
   return String(source).toLowerCase().includes("t.me");
 }
 
-/** Schema-evolution flags for rows ingested from Telegram (see Job.postedToTelegram / isArchived). */
+/** Inbound Telegram scrape — not the same as telegramChannelPosted (outbound). */
 function telegramIngestFlags(parsed) {
   if (!isTelegramJobSource(parsed.source)) return {};
   return {

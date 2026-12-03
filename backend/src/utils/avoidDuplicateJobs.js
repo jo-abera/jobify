@@ -45,17 +45,25 @@ function normalizeJobUrl(raw) {
   }
 }
 
-// True when the link is only a Telegram post (t.me/...), not a company apply page
-function isTelegramOnlyUrl(raw) {
+/** Channel post t.me/channel/123 — not Afriwork Mini App apply links. */
+function isTelegramChannelPostUrl(raw) {
   const cleaned = normalizeJobUrl(raw);
   if (!cleaned) return false;
-
   try {
-    const host = new URL(cleaned).hostname;
-    return host === "t.me" || host === "telegram.me";
+    const u = new URL(cleaned);
+    const host = u.hostname.replace(/^www\./, "");
+    if (host !== "t.me" && host !== "telegram.me") return false;
+    if (u.searchParams.has("startapp")) return false;
+    if (u.pathname.includes("applicantapp")) return false;
+    const parts = u.pathname.split("/").filter(Boolean);
+    return parts.length >= 2 && /^\d+$/.test(parts[parts.length - 1]);
   } catch {
-    return cleaned.includes("t.me/");
+    return false;
   }
+}
+
+function isTelegramOnlyUrl(raw) {
+  return isTelegramChannelPostUrl(raw);
 }
 
 // We already have a job in the DB — which url should we keep?
@@ -98,6 +106,7 @@ function pickStoredUrl(applyLink, messageUrl) {
 
 module.exports = {
   normalizeJobUrl,
+  isTelegramChannelPostUrl,
   isTelegramOnlyUrl,
   preferJobUrl,
   pickStoredUrl,

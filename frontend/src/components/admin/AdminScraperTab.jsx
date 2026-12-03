@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getTelegramConfig, runTelegramPublish } from '../../api/admin.api';
 
 const STORAGE_KEY = 'jobify-last-scraper-run';
 
@@ -24,7 +25,13 @@ function formatDateTime(iso) {
   });
 }
 
-function RunButton({ running, onClick, className = '' }) {
+function RunButton({
+  running,
+  onClick,
+  className = '',
+  idleLabel = 'Run scraper now',
+  runningLabel = 'Starting…',
+}) {
   return (
     <button
       type="button"
@@ -32,7 +39,7 @@ function RunButton({ running, onClick, className = '' }) {
       disabled={running}
       className={`btn-brand rounded-xl px-6 py-2.5 font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
     >
-      {running ? 'Starting scraper…' : 'Run scraper now'}
+      {running ? runningLabel : idleLabel}
     </button>
   );
 }
@@ -52,14 +59,61 @@ function StatusMessage({ message, isError }) {
   );
 }
 
+function ConfigBadge({ ok, label }) {
+  return (
+    <span
+      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+        ok
+          ? 'bg-offered/40 text-green-900 dark:text-green-300'
+          : 'bg-rejected/30 text-red-800 dark:text-red-300'
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
 export default function AdminScraperTab({ onRun }) {
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
+  const [telegram, setTelegram] = useState(null);
+  const [publishing, setPublishing] = useState(false);
+  const [publishMessage, setPublishMessage] = useState('');
+  const [publishError, setPublishError] = useState(false);
   const [lastRun, setLastRun] = useState(() => {
     if (typeof window === 'undefined') return null;
     return localStorage.getItem(STORAGE_KEY);
   });
+
+  const refreshTelegram = () =>
+    getTelegramConfig()
+      .then((res) => setTelegram(res.data))
+      .catch(() => setTelegram(null));
+
+  useEffect(() => {
+    refreshTelegram();
+  }, []);
+
+  const handlePublish = async () => {
+    setPublishing(true);
+    setPublishMessage('');
+    setPublishError(false);
+    try {
+      const res = await runTelegramPublish();
+      setPublishMessage(res.data.message);
+      setTimeout(refreshTelegram, 2000);
+    } catch (err) {
+      setPublishError(true);
+      setPublishMessage(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Failed to start Telegram publish.',
+      );
+    } finally {
+      setPublishing(false);
+    }
+  };
 
   const handleRun = async () => {
     setRunning(true);
@@ -99,6 +153,71 @@ export default function AdminScraperTab({ onRun }) {
         {message && (
           <div className="mt-4">
             <StatusMessage message={message} isError={isError} />
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-border bg-bg-card p-6 shadow-sm lg:col-span-2">
+        <h2 className="text-lg font-semibold text-text-primary">Telegram distribution</h2>
+        <p className="mt-2 text-sm text-text-secondary">
+          Bot token stays on the server. Set env vars on Render/local <code className="text-xs">.env</code>{' '}
+          — not editable here.
+        </p>
+        {telegram ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <ConfigBadge ok={telegram.botConfigured} label="Bot token" />
+            <ConfigBadge
+              ok={Boolean(telegram.botUsername)}
+              label={telegram.botUsername ? `@${telegram.botUsername}` : 'Bot username'}
+            />
+            <ConfigBadge
+              ok={Boolean(telegram.channelId)}
+              label={telegram.channelId || 'Channel ID missing'}
+            />
+            <ConfigBadge
+              ok={telegram.publishReady}
+              label={
+                telegram.publishReady
+                  ? `Publish on (${telegram.publishCron})`
+                  : telegram.publishEnabled
+                    ? 'Publish enabled — env incomplete'
+                    : 'Publish off'
+              }
+            />
+            <ConfigBadge
+              ok={telegram.botUpdatesEnabled}
+              label={telegram.botUpdatesEnabled ? 'Bot /start on' : 'Bot /start off'}
+            />
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-text-muted">Could not load Telegram config.</p>
+        )}
+        {telegram?.missingForPublish?.length > 0 && (
+          <p className="mt-3 text-xs text-text-muted">
+            Still needed for channel posting: {telegram.missingForPublish.join(', ')}
+          </p>
+        )}
+        {typeof telegram?.pendingPublishCount === 'number' && (
+          <p className="mt-3 text-sm text-text-secondary">
+            Jobs waiting for channel post:{' '}
+            <span className="font-semibold text-text-primary">{telegram.pendingPublishCount}</span>
+          </p>
+        )}
+        <div className="mt-5 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+          <RunButton
+            running={publishing}
+            onClick={handlePublish}
+            className="sm:min-w-[12rem]"
+            idleLabel="Publish to channel"
+            runningLabel="Publishing…"
+          />
+          <span className="text-xs text-text-muted">
+            Posts up to 10 pending jobs with a View &amp; Apply button (cron when publish is on).
+          </span>
+        </div>
+        {publishMessage && (
+          <div className="mt-3">
+            <StatusMessage message={publishMessage} isError={publishError} />
           </div>
         )}
       </div>

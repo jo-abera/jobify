@@ -33,6 +33,14 @@ const {
   getCloudinaryBackupCron,
 } = require("./src/jobs/cloudinaryBackupConfig");
 const { isConfigured: isCloudinaryConfigured } = require("./src/utils/cloudinary");
+const {
+  logTelegramConfigOnStartup,
+  isTelegramPublishEnabled,
+  isTelegramPublishConfigured,
+  getTelegramPublishCron,
+} = require("./src/config/telegram");
+const { runTelegramPublishJobs } = require("./src/jobs/telegramPublishRunner");
+const { startTelegramBotUpdates, stopTelegramBotUpdates } = require("./src/utils/telegramBot");
 const { generalApiLimiter } = require("./src/middleware/rateLimit.middleware");
 const { getCache } = require("./src/cache");
 
@@ -141,6 +149,44 @@ async function runScheduledCloudinaryBackup() {
   }
 }
 
+let telegramPublishRunning = false;
+
+async function runScheduledTelegramPublish() {
+  if (telegramPublishRunning) {
+    console.log("[telegram-publish] Skipped — previous run still in progress");
+    return;
+  }
+  telegramPublishRunning = true;
+  try {
+    await runTelegramPublishJobs({ reason: "cron" });
+  } catch (err) {
+    console.error(
+      "[telegram-publish] Scheduled run failed:",
+      err.message || err,
+    );
+  } finally {
+    telegramPublishRunning = false;
+  }
+}
+
+function scheduleTelegramPublish() {
+  if (!isTelegramPublishEnabled()) return;
+
+  if (!isTelegramPublishConfigured()) {
+    console.warn(
+      "[telegram-publish] TELEGRAM_PUBLISH_ENABLED but env is incomplete — not scheduling",
+    );
+    return;
+  }
+
+  const expression = getTelegramPublishCron();
+  const publishTask = cron.schedule(expression, () => {
+    runScheduledTelegramPublish();
+  });
+  publishTask.on("execution:missed", () => {});
+  console.log(`[telegram-publish] Scheduled (${expression})`);
+}
+
 function scheduleCloudinaryBackup() {
   if (!isCloudinaryBackupEnabled()) return;
 
@@ -179,14 +225,21 @@ async function maybeRunStartupScraper() {
   }, delayMs);
 }
 
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, async () => {
   console.log(`Server is running on port ${PORT}`);
   getCache();
+  try {
+    await startTelegramBotUpdates();
+  } catch (err) {
+    console.error("[telegram-bot] Could not start updates:", err.message || err);
+  }
   archiveOldJobs().catch((err) =>
     console.error("[jobs] Could not archive old jobs:", err.message || err),
   );
   maybeRunStartupScraper();
   scheduleCloudinaryBackup();
+  scheduleTelegramPublish();
+  logTelegramConfigOnStartup();
 });
 
 function closeRedisOnShutdown() {
@@ -202,5 +255,8 @@ function closeRedisOnShutdown() {
 }
 
 process.on("SIGTERM", () => {
-  server.close(() => closeRedisOnShutdown());
+  server.close(async () => {
+    await stopTelegramBotUpdates();
+    closeRedisOnShutdown();
+  });
 });

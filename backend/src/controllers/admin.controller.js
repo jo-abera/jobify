@@ -15,6 +15,14 @@ const { normalizeJobCategory, isValidJobCategory } = require("../constants/jobCa
 const { inferJobCategory } = require("../utils/jobCategoryClassifier");
 const { sanitizeJobFields } = require("../utils/sanitizeText");
 const { invalidateJobsPublicCache } = require("../cache/jobsPublicCache");
+const { getTelegramAdminSnapshot } = require("../config/telegram");
+const {
+  countJobsPendingTelegramPublish,
+} = require("../jobs/telegramChannelPublishStore");
+const {
+  startTelegramPublishInBackground,
+  getTelegramPublishStatus,
+} = require("../jobs/telegramPublishRunner");
 
 
 /** Build calandar-day buckets for the last 7 days (charts) */
@@ -284,6 +292,39 @@ exports.getScraperStatus = async (req, res) => {
     res.json(status);
   } catch (err) {
     res.status(500).json({ message: "Failed to read scraper status" });
+  }
+};
+
+/** Outbound Telegram env (token never returned). */
+exports.getTelegramConfig = async (req, res) => {
+  try {
+    const snapshot = getTelegramAdminSnapshot();
+    const pendingPublishCount = await countJobsPendingTelegramPublish();
+    const publishStatus = await getTelegramPublishStatus();
+    res.json({ ...snapshot, pendingPublishCount, publishStatus });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to read Telegram configuration" });
+  }
+};
+
+exports.runTelegramPublish = async (req, res) => {
+  try {
+    const result = await startTelegramPublishInBackground({ reason: "manual" });
+    if (!result.started) {
+      return res.status(409).json({
+        message: "Telegram publish already running",
+        running: true,
+        skipKind: result.skipKind,
+        activeReason: result.activeReason ?? null,
+      });
+    }
+    res.json({
+      message:
+        "Telegram publish started. New jobs will appear in the channel shortly.",
+      running: true,
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to start Telegram publish" });
   }
 };
 

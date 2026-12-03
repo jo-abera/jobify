@@ -7,6 +7,7 @@ import { login as loginApi } from '../api/auth.api';
 import { useAuth } from '../context/AuthContext';
 import { parseAuthResponse } from '../utils/authResponse';
 import GoogleOAuthButton from '../components/GoogleOAuthButton';
+import TelegramLoginButton from '../components/TelegramLoginButton';
 import PasswordInput from '../components/PasswordInput';
 import { homePathForUser } from '../utils/authPaths';
 
@@ -64,6 +65,9 @@ export default function Login() {
           </div>
         )}
         <GoogleOAuthButton />
+        <div className="mt-3">
+          <TelegramLoginButton onError={setError} />
+        </div>
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-border" />

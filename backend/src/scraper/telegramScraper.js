@@ -8,25 +8,9 @@ const {
 } = require("../utils/companyProfile");
 const { saveScrapedJob } = require("./saveScrapedJob");
 const { normalizeJobLocation } = require("../utils/jobLocation");
-
-// Will hold the Telegram bot instance once created (singleton pattern)
-let bot;
-
-// Creates (or reuses) a single Telegram bot instance
-// Using a singleton avoids creating a new bot connection every time it's needed
-async function getTelegramBot() {
-  if (!bot) {
-    // node-telegram-bot-api is an ESM-only module, so it must be dynamically imported
-    // even inside a CommonJS (require-based) file
-    const telegramModule = await import("node-telegram-bot-api");
-    const TelegramBot = telegramModule.default || telegramModule;
-
-    // polling: false because we're NOT listening for live messages/commands here —
-    // we only use the bot to fetch chat info, not to receive updates
-    bot = new TelegramBot(process.env.TELEGRAM_BOT_TOKEN, { polling: false });
-  }
-  return bot;
-}
+const { isTelegramBotConfigured } = require("../config/telegram");
+const { getTelegramBot } = require("../utils/telegramBot");
+const { extractApplyLinkFromWrap } = require("../utils/telegramApplyLinkFromPost");
 
 // List of Telegram channel usernames to scrape for job postings
 // Each comment is just a human-readable label for the channel
@@ -48,7 +32,7 @@ const channels = [
  * Telegram job posts come in many different formats depending on the channel,
  * so this function tries several regex patterns per field until one matches.
  */
-function parseJobMessage(text, channelName, messageUrl) {
+function parseJobMessage(text, channelName, messageUrl, htmlApplyLink = null) {
   if (!text) return null; // Skip empty messages entirely
 
   // ─── Normalize — add newlines before known keywords ──
@@ -171,7 +155,7 @@ function parseJobMessage(text, channelName, messageUrl) {
   const type = clean(typeMatch?.[1], 80) || "Full-time";
   const sourceCategory = clean(categoryMatch?.[1], 80) || null;
   const experienceLevel = clean(experienceMatch?.[1], 80) || null;
-  const applyLink = urlMatch?.[1]?.trim() || null;
+  const applyLink = htmlApplyLink || urlMatch?.[1]?.trim() || null;
 
   // Reject messages that aren't actually valid job posts —
   // e.g. too short, or matched junk text instead of a real title
@@ -208,12 +192,11 @@ async function scrapeChannel(channel) {
   try {
     console.log(`Scraping Telegram channel: ${channel}`);
 
-    // Get (or create) the bot instance
-    bot = await getTelegramBot();
-
-    // Just used here to confirm the bot can "see" the channel and log its title
-    const chat = await bot.getChat(channel);
-    console.log(`Connected to: ${chat.title}`);
+    if (isTelegramBotConfigured()) {
+      const bot = await getTelegramBot();
+      const chat = await bot.getChat(channel);
+      console.log(`Connected to: ${chat.title}`);
+    }
 
     // Note: to read channel messages you need the bot
     // to be an admin of the channel OR use Telegraph API
@@ -228,7 +211,12 @@ async function scrapeChannel(channel) {
     for (const msg of messages) {
       if (!msg.postedAt || !isWithinListingWindow(msg.postedAt)) continue;
 
-      const job = parseJobMessage(msg.text, channel, msg.messageUrl);
+      const job = parseJobMessage(
+        msg.text,
+        channel,
+        msg.messageUrl,
+        msg.applyLink,
+      );
       if (!job) continue;
 
       const postedAt = new Date(msg.postedAt);
@@ -270,16 +258,16 @@ async function fetchPublicChannelMessages(channel) {
     const messages = [];
 
     // Each message's text lives inside elements with this class on the t.me/s/ page
-    $(".tgme_widget_message_text").each((i, el) => {
+    $(".tgme_widget_message_wrap").each((i, wrap) => {
+      const text = $(wrap).find(".tgme_widget_message_text").text().trim();
+      if (!text) return;
+      const dataPost = $(wrap).find("[data-post]").attr("data-post");
+      if (!dataPost) return;
       messages.push({
-        text: $(el).text().trim(),
-        messageUrl: `https://t.me/${$(el)
-          .closest(".tgme_widget_message")
-          .attr("data-post")}`,
-        postedAt: $(el)
-          .closest(".tgme_widget_message")
-          .find("time")
-          .attr("datetime"),
+        text,
+        messageUrl: `https://t.me/${dataPost}`,
+        applyLink: extractApplyLinkFromWrap($, wrap),
+        postedAt: $(wrap).find("time").attr("datetime"),
       });
     });
 

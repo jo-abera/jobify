@@ -27,7 +27,16 @@ const { validatePassword } = require("../utils/passwordValidation");
 //const { OAuth2Client } = require("google-auth-library");
 // const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
-const GOOGLE_PLACEHOLDER_PASSWORD = "GOOGLE_OAUTH_NO_PASSWORD";
+const {
+  GOOGLE_PLACEHOLDER_PASSWORD,
+  TELEGRAM_PLACEHOLDER_PASSWORD,
+  isOAuthOnlyPassword,
+} = require("../constants/oauthPasswords");
+const { verifyTelegramLogin } = require("../utils/telegramLoginVerify");
+const {
+  getTelegramBotUsername,
+  isTelegramBotConfigured,
+} = require("../config/telegram");
 const JOB_TYPES = ["Full-time", "Part-time", "Internship", "Contract"];
 const WORK_MODES = ["Remote", "On-site", "Hybrid"];
 
@@ -145,19 +154,20 @@ exports.login = async (req, res) => {
 
     const user = await prisma.user.findUnique({ where: { email } });
 
-    if (
-      !user ||
-      !user.password ||
-      !(await bcrypt.compare(password, user.password))
-    ) {
+    if (!user || !user.password) {
       return res.status(401).json({ message: "Incorrect email or password" });
     }
 
-    if (user.password === GOOGLE_PLACEHOLDER_PASSWORD) {
-      return res.status(401).json({
-        message:
-          "This account uses Google login. Please sign in with Google or reset your password to set a new one.",
-      });
+    if (isOAuthOnlyPassword(user.password)) {
+      const msg =
+        user.password === TELEGRAM_PLACEHOLDER_PASSWORD
+          ? "This account uses Telegram login. Sign in with Telegram."
+          : "This account uses Google login. Please sign in with Google or reset your password to set a new one.";
+      return res.status(401).json({ message: msg });
+    }
+
+    if (!(await bcrypt.compare(password, user.password))) {
+      return res.status(401).json({ message: "Incorrect email or password" });
     }
 
     if (user.isBanned) {
@@ -177,6 +187,69 @@ exports.login = async (req, res) => {
  * Passport success handler — issues JWT and redirects to frontend /auth/callback.
  * req.user is set by passport.authenticate in auth.routes.
  */
+/** Telegram Login Widget — POST body is the widget user object + hash */
+exports.telegramLogin = async (req, res) => {
+  try {
+    const verified = verifyTelegramLogin(req.body || {});
+    if (!verified.ok) {
+      return res.status(401).json({ message: verified.reason });
+    }
+
+    let user = await prisma.user.findUnique({
+      where: { telegramId: verified.telegramId },
+    });
+
+    if (user) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          telegramUsername: verified.telegramUsername,
+          name: sanitizePlainText(verified.name, LIMITS.name),
+          ...(verified.avatar && !user.avatar ? { avatar: verified.avatar } : {}),
+        },
+      });
+    } else {
+      const email = `telegram_${verified.telegramId}@telegram.jobify`;
+      const existingEmail = await prisma.user.findUnique({ where: { email } });
+      if (existingEmail) {
+        return res.status(409).json({
+          message:
+            "Could not create Telegram account. Contact support or use email login.",
+        });
+      }
+
+      user = await prisma.user.create({
+        data: {
+          name: sanitizePlainText(verified.name, LIMITS.name),
+          email,
+          password: TELEGRAM_PLACEHOLDER_PASSWORD,
+          telegramId: verified.telegramId,
+          telegramUsername: verified.telegramUsername,
+          avatar: verified.avatar || null,
+          isVerified: true,
+        },
+      });
+    }
+
+    if (user.isBanned) {
+      return res.status(403).json({ message: "Your account has been banned" });
+    }
+
+    signAndSend(user, 200, res);
+  } catch (err) {
+    console.error("[auth] telegram login failed:", err.message || err);
+    res.status(500).json({ message: "Telegram sign-in failed" });
+  }
+};
+
+exports.getTelegramWidgetConfig = (req, res) => {
+  const botUsername = getTelegramBotUsername();
+  res.json({
+    enabled: Boolean(botUsername && isTelegramBotConfigured()),
+    botUsername: botUsername || null,
+  });
+};
+
 exports.googleCallback = (req, res) => {
   try {
     const frontend = process.env.FRONTEND_URL || "http://localhost:5174";
@@ -235,10 +308,12 @@ exports.forgotPassword = async (req, res) => {
         .json({ message: "There is no user with that email address." });
     }
 
-    if (user.password === GOOGLE_PLACEHOLDER_PASSWORD) {
-      return res.status(400).json({
-        message: "This account uses Google login. Sign in with Google instead.",
-      });
+    if (isOAuthOnlyPassword(user.password)) {
+      const msg =
+        user.password === TELEGRAM_PLACEHOLDER_PASSWORD
+          ? "This account uses Telegram login. Sign in with Telegram instead."
+          : "This account uses Google login. Sign in with Google instead.";
+      return res.status(400).json({ message: msg });
     }
 
     // It is used to generate a reset token and hash it.
@@ -361,10 +436,9 @@ exports.updatePassword = async (req, res) => {
         .json({ message: "Please provide current and new password" });
     }
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
-    if (user.password === GOOGLE_PLACEHOLDER_PASSWORD) {
+    if (isOAuthOnlyPassword(user.password)) {
       return res.status(400).json({
-        message:
-          "Google accounts cannot change password here. use Google sign-in",
+        message: "OAuth accounts cannot change password here. Use the same sign-in method.",
       });
     }
     // Before changing password, verifies the current password is correct — prevents someone who grabbed an unlocked screen from changing the password
