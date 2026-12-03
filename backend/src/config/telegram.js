@@ -1,7 +1,7 @@
 /**
  * Telegram bot + outbound channel settings (env only — never log tokens).
  *
- * TELEGRAM_BOT_TOKEN       — @BotFather token (scrape helpers, publish, Login, /start)
+ * TELEGRAM_BOT_TOKEN       — @BotFather token (scrape helpers, channel publish, future Login)
  * TELEGRAM_BOT_USERNAME    — e.g. JobifyJobsBot (no @)
  * TELEGRAM_CHANNEL_ID      — @your_channel or numeric -100…
  * TELEGRAM_PUBLISH_ENABLED — true when hourly publish cron should run (task 3+)
@@ -51,11 +51,14 @@ function getTelegramPublishBatchLimit() {
   return 10;
 }
 
-/** Deep link for channel inline button → bot /start job_<uuid> */
-function getTelegramJobStartUrl(jobId) {
-  const bot = getTelegramBotUsername();
-  if (!bot || !jobId) return null;
-  return `https://t.me/${bot}?start=job_${encodeURIComponent(String(jobId))}`;
+function getFrontendUrl() {
+  return trimEnv("FRONTEND_URL") || "http://localhost:5174";
+}
+
+function isTelegramBotUpdatesEnabled() {
+  const raw = trimEnv("TELEGRAM_BOT_UPDATES_ENABLED");
+  if (raw) return raw.toLowerCase() === "true";
+  return isTelegramBotConfigured();
 }
 
 function getMissingForPublish() {
@@ -81,6 +84,7 @@ function getTelegramAdminSnapshot() {
     publishReady: publishConfigured && publishEnabled,
     publishCron: getTelegramPublishCron(),
     missingForPublish,
+    botUpdatesEnabled: isTelegramBotUpdatesEnabled(),
   };
 }
 
@@ -97,6 +101,10 @@ function logTelegramConfigOnStartup() {
 
   if (snap.channelId) {
     console.log(`[telegram] Outbound channel: ${snap.channelId}`);
+  }
+
+  if (snap.botUpdatesEnabled && snap.botConfigured) {
+    console.log("[telegram] Bot /start handler enabled (polling)");
   }
 
   if (snap.publishEnabled) {
@@ -121,7 +129,8 @@ module.exports = {
   isTelegramPublishEnabled,
   getTelegramPublishCron,
   getTelegramPublishBatchLimit,
-  getTelegramJobStartUrl,
+  getFrontendUrl,
+  isTelegramBotUpdatesEnabled,
   getTelegramAdminSnapshot,
   logTelegramConfigOnStartup,
 };

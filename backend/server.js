@@ -40,6 +40,7 @@ const {
   getTelegramPublishCron,
 } = require("./src/config/telegram");
 const { runTelegramPublishJobs } = require("./src/jobs/telegramPublishRunner");
+const { startTelegramBotUpdates, stopTelegramBotUpdates } = require("./src/utils/telegramBot");
 const { generalApiLimiter } = require("./src/middleware/rateLimit.middleware");
 const { getCache } = require("./src/cache");
 
@@ -224,9 +225,14 @@ async function maybeRunStartupScraper() {
   }, delayMs);
 }
 
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, async () => {
   console.log(`Server is running on port ${PORT}`);
   getCache();
+  try {
+    await startTelegramBotUpdates();
+  } catch (err) {
+    console.error("[telegram-bot] Could not start updates:", err.message || err);
+  }
   archiveOldJobs().catch((err) =>
     console.error("[jobs] Could not archive old jobs:", err.message || err),
   );
@@ -249,5 +255,8 @@ function closeRedisOnShutdown() {
 }
 
 process.on("SIGTERM", () => {
-  server.close(() => closeRedisOnShutdown());
+  server.close(async () => {
+    await stopTelegramBotUpdates();
+    closeRedisOnShutdown();
+  });
 });

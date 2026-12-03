@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getJobById } from '../api/jobs.api';
 import { saveJob, getSavedJobs } from '../api/tracker.api';
 import { scoreResume, scoreResumeFile, scoreStoredResume } from '../api/resume.api';
@@ -18,6 +18,8 @@ import { recordJobView } from '../utils/recentlyViewedJobs';
 
 export default function JobDetail() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const fromTelegram = searchParams.get('utm_source') === 'telegram';
   const { user } = useAuth();
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -156,13 +158,20 @@ export default function JobDetail() {
   ) : null;
 
   return (
-    <SplitJobDetailLayout
-      job={job}
-      user={user}
-      saved={saved}
-      saving={saving}
-      onSave={handleSave}
-      resumeMatch={resumeMatch}
-    />
+    <div className="mx-auto max-w-5xl px-4">
+      {fromTelegram && (
+        <p className="mb-4 rounded-xl border border-blue-primary/30 bg-blue-primary/10 px-4 py-3 text-sm text-blue-text">
+          Opened from Telegram — save this job or sign in to track your applications.
+        </p>
+      )}
+      <SplitJobDetailLayout
+        job={job}
+        user={user}
+        saved={saved}
+        saving={saving}
+        onSave={handleSave}
+        resumeMatch={resumeMatch}
+      />
+    </div>
   );
 }

@@ -4,11 +4,13 @@
 
 const {
   getTelegramChannelId,
-  getTelegramJobStartUrl,
   isTelegramPublishConfigured,
   getTelegramPublishBatchLimit,
 } = require("../config/telegram");
+const { resolveChannelCtaUrl } = require("../utils/telegramViewApplyUrl");
+const { isTelegramOnlyUrl } = require("../utils/avoidDuplicateJobs");
 const { getTelegramBot } = require("../utils/telegramBot");
+const prisma = require("../config/db");
 const {
   findJobsPendingTelegramPublish,
   markJobPostedToTelegramChannelIfUnset,
@@ -52,19 +54,32 @@ function buildChannelPostHtml(job) {
 
 async function publishJobToChannel(job, bot) {
   const channelId = getTelegramChannelId();
-  const startUrl = getTelegramJobStartUrl(job.id);
-  if (!startUrl) {
-    throw new Error("TELEGRAM_BOT_USERNAME is required for View & Apply deep link");
+  const applyUrl = await resolveChannelCtaUrl(job);
+  if (!applyUrl) {
+    throw new Error("No View & Apply URL for this job");
   }
+
+  if (
+    job.url &&
+    isTelegramOnlyUrl(job.url) &&
+    applyUrl !== job.url &&
+    !isTelegramOnlyUrl(applyUrl)
+  ) {
+    await prisma.job
+      .update({ where: { id: job.id }, data: { url: applyUrl } })
+      .catch(() => {});
+  }
+
+  console.log(
+    `[telegram-publish] job=${job.id} cta=${applyUrl.slice(0, 80)}${applyUrl.length > 80 ? "…" : ""}`,
+  );
 
   const text = buildChannelPostHtml(job);
   const sent = await bot.sendMessage(channelId, text, {
     parse_mode: "HTML",
     disable_web_page_preview: true,
     reply_markup: {
-      inline_keyboard: [
-        [{ text: "View & Apply", url: startUrl }],
-      ],
+      inline_keyboard: [[{ text: "View & Apply", url: applyUrl }]],
     },
   });
 
@@ -80,9 +95,6 @@ async function publishJobToChannel(job, bot) {
   return { jobId: job.id, messageId: sent.message_id, marked };
 }
 
-/**
- * @param {{ limit?: number, reason?: string }} [options]
- */
 async function runTelegramChannelPublish({
   limit,
   reason = "manual",

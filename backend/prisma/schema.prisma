@@ -83,6 +83,7 @@ model Job {
   telegramChannelPosted      Boolean    @default(false) // posted to Jobify outbound Telegram channel
   telegramChannelPostedAt    DateTime?
   telegramChannelMessageId   String? // Bot API message_id — prevents reposting the same job
+  telegramBotStarts          Int        @default(0) // bot /start job_<id> attribution
   savedBy           SavedJob[]
 
   @@index([category])

@@ -184,6 +184,10 @@ export default function AdminScraperTab({ onRun }) {
                     : 'Publish off'
               }
             />
+            <ConfigBadge
+              ok={telegram.botUpdatesEnabled}
+              label={telegram.botUpdatesEnabled ? 'Bot /start on' : 'Bot /start off'}
+            />
           </div>
         ) : (
           <p className="mt-3 text-sm text-text-muted">Could not load Telegram config.</p>
