@@ -226,10 +226,23 @@ export default function AdminScraperTab({ onRun }) {
           </p>
         )}
         {typeof telegram?.pendingPublishCount === 'number' && (
-          <p className="mt-3 text-sm text-text-secondary">
-            Jobs waiting for channel post:{' '}
-            <span className="font-semibold text-text-primary">{telegram.pendingPublishCount}</span>
-          </p>
+          <div className="mt-3 space-y-1 text-sm text-text-secondary">
+            <p>
+              Ready to publish (last{' '}
+              {telegram.publishFreshHours ?? 48}h source post date):{' '}
+              <span className="font-semibold text-text-primary">
+                {telegram.pendingPublishCount}
+              </span>
+            </p>
+            {typeof telegram.pendingPublishBacklogCount === 'number' &&
+              telegram.pendingPublishBacklogCount !== telegram.pendingPublishCount && (
+                <p className="text-xs text-text-muted">
+                  Older backlog still not on channel: {telegram.pendingPublishBacklogCount}{' '}
+                  (set <code className="text-xs">TELEGRAM_PUBLISH_FRESH_HOURS=0</code> on Render
+                  to drain).
+                </p>
+              )}
+          </div>
         )}
         <div className="mt-5 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
           <RunButton

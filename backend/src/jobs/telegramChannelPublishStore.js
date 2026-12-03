@@ -24,17 +24,34 @@ function publishPostedAtGte() {
   return fresh > listingFloor ? fresh : listingFloor;
 }
 
-function pendingTelegramPublishWhere() {
+function pendingTelegramPublishBacklogWhere() {
   return {
     ...postedAtListingFilter(),
-    postedAt: { gte: publishPostedAtGte() },
     telegramChannelPosted: false,
     telegramChannelMessageId: null,
   };
 }
 
+function pendingTelegramPublishWhere() {
+  return {
+    ...pendingTelegramPublishBacklogWhere(),
+    postedAt: { gte: publishPostedAtGte() },
+  };
+}
+
 async function countJobsPendingTelegramPublish() {
   return prisma.job.count({ where: pendingTelegramPublishWhere() });
+}
+
+async function countJobsPendingTelegramPublishBacklog() {
+  return prisma.job.count({ where: pendingTelegramPublishBacklogWhere() });
+}
+
+function getPublishFreshHours() {
+  const raw = String(process.env.TELEGRAM_PUBLISH_FRESH_HOURS ?? "").trim();
+  if (raw === "0") return 0;
+  const hours = Number(raw);
+  return Number.isFinite(hours) && hours > 0 ? hours : 48;
 }
 
 /**
@@ -94,6 +111,8 @@ async function markJobPostedToTelegramChannelIfUnset(jobId, messageId) {
 module.exports = {
   pendingTelegramPublishWhere,
   countJobsPendingTelegramPublish,
+  countJobsPendingTelegramPublishBacklog,
+  getPublishFreshHours,
   findJobsPendingTelegramPublish,
   markJobPostedToTelegramChannel,
   markJobPostedToTelegramChannelIfUnset,

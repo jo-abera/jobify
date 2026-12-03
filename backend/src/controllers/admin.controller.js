@@ -18,6 +18,8 @@ const { invalidateJobsPublicCache } = require("../cache/jobsPublicCache");
 const { getTelegramAdminSnapshot } = require("../config/telegram");
 const {
   countJobsPendingTelegramPublish,
+  countJobsPendingTelegramPublishBacklog,
+  getPublishFreshHours,
 } = require("../jobs/telegramChannelPublishStore");
 const {
   startTelegramPublishInBackground,
@@ -300,8 +302,16 @@ exports.getTelegramConfig = async (req, res) => {
   try {
     const snapshot = getTelegramAdminSnapshot();
     const pendingPublishCount = await countJobsPendingTelegramPublish();
+    const pendingPublishBacklogCount =
+      await countJobsPendingTelegramPublishBacklog();
     const publishStatus = await getTelegramPublishStatus();
-    res.json({ ...snapshot, pendingPublishCount, publishStatus });
+    res.json({
+      ...snapshot,
+      pendingPublishCount,
+      pendingPublishBacklogCount,
+      publishFreshHours: getPublishFreshHours(),
+      publishStatus,
+    });
   } catch (err) {
     res.status(500).json({ message: "Failed to read Telegram configuration" });
   }
