@@ -9,7 +9,7 @@ const passport = require('passport')
 const GoogleStrategy = require('passport-google-oauth20').Strategy
 const prisma = require('./db')
 
-const GOOGLE_PLACEHOLDER_PASSWORD = 'GOOGLE_OAUTH_NO_PASSWORD'
+const { GOOGLE_PLACEHOLDER_PASSWORD } = require('../constants/oauthPasswords')
 
 if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
   passport.use(

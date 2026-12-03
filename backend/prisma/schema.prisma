@@ -16,6 +16,8 @@ model User {
   role                 String     @default("user") // "user" | "admin"
   isBanned             Boolean    @default(false)
   googleId             String?
+  telegramId           String?    @unique
+  telegramUsername     String?
   avatar               String?
   location             String?
   phone                String?

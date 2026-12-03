@@ -16,6 +16,13 @@ const { authSensitiveLimiter } = require("../middleware/rateLimit.middleware");
 const router = express.Router();
 const frontend = process.env.FRONTEND_URL || "http://localhost:5174";
 
+router.get("/telegram/widget-config", authController.getTelegramWidgetConfig);
+router.post(
+  "/telegram/login",
+  authSensitiveLimiter,
+  authController.telegramLogin,
+);
+
 router.post("/register", authSensitiveLimiter, authController.register);
 router.post("/login", authSensitiveLimiter, authController.login);
 router.post("/logout", protect, authController.logout);

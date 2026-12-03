@@ -54,6 +54,7 @@ Sign in on the live site, then open **/admin** for the admin dashboard.
 - Telegram job scraping with hourly scheduling
 - Outbound Telegram channel posts (cron + admin/manual) with dedup; View & Apply links to employer / Afriwork apply URLs
 - Bot `/start job_<id>` for attribution (optional deep links); Jobify web opens with `utm_source=telegram` when using Open on Jobify (HTTPS)
+- **Telegram Login** widget on Login/Register (`/setdomain` in @BotFather for your frontend URL)
 - Employer names and locations normalized from scraped text; categories inferred when posts omit them
 
 ### UI
@@ -231,7 +232,11 @@ The frontend uses `http://localhost:5000` by default. To point it at another bac
 
 ```env
 VITE_API_URL=http://localhost:5000
+# Same bot as backend (Login widget only — not the API token)
+VITE_TELEGRAM_BOT_USERNAME=JobifyJobsBot
 ```
+
+**Telegram Login widget** — Telegram checks the browser hostname against the domain linked to your bot. In **@BotFather**: send `/setdomain`, choose **JobifyJobsBot** (or your bot), then enter only the hostname, e.g. `your-app.vercel.app` (no `https://`, path, or port). The login page must be opened on that same host. **`localhost` is not accepted**; local dev shows a short note instead of the widget. To test locally, use an HTTPS tunnel (ngrok, Cloudflare Tunnel), set `/setdomain` to the tunnel hostname, open the app at that URL, and set `VITE_TELEGRAM_LOGIN_FORCE=true` if needed.
 
 Vite environment variables are embedded during the build, so rebuild after changing them.
 
