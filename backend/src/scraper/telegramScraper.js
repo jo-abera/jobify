@@ -11,6 +11,7 @@ const { normalizeJobLocation } = require("../utils/jobLocation");
 const { isTelegramBotConfigured } = require("../config/telegram");
 const { getTelegramBot } = require("../utils/telegramBot");
 const { extractApplyLinkFromWrap } = require("../utils/telegramApplyLinkFromPost");
+const { sanitizeApplyUrl } = require("../utils/telegramViewApplyUrl");
 
 // List of Telegram channel usernames to scrape for job postings
 // Each comment is just a human-readable label for the channel
@@ -155,7 +156,10 @@ function parseJobMessage(text, channelName, messageUrl, htmlApplyLink = null) {
   const type = clean(typeMatch?.[1], 80) || "Full-time";
   const sourceCategory = clean(categoryMatch?.[1], 80) || null;
   const experienceLevel = clean(experienceMatch?.[1], 80) || null;
-  const applyLink = htmlApplyLink || urlMatch?.[1]?.trim() || null;
+  let applyLink = htmlApplyLink || urlMatch?.[1]?.trim() || null;
+  if (applyLink) {
+    applyLink = sanitizeApplyUrl(applyLink) || applyLink;
+  }
 
   // Reject messages that aren't actually valid job posts —
   // e.g. too short, or matched junk text instead of a real title
