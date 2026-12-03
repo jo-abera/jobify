@@ -9,6 +9,37 @@ const {
   releaseScraperLock,
   isScraperLockHeld,
 } = require("./scraperLock");
+const {
+  isTelegramPublishEnabled,
+  isTelegramPublishConfigured,
+} = require("../config/telegram");
+const { runTelegramPublishJobs } = require("./telegramPublishRunner");
+
+function isPublishAfterScrapeEnabled() {
+  const raw = String(process.env.TELEGRAM_PUBLISH_AFTER_SCRAPE ?? "true")
+    .trim()
+    .toLowerCase();
+  return raw !== "false";
+}
+
+/** Queue outbound @jobify_jobs posts after ingest when publish is on. */
+async function maybePublishTelegramChannelAfterScrape(reason) {
+  if (
+    !isPublishAfterScrapeEnabled() ||
+    !isTelegramPublishEnabled() ||
+    !isTelegramPublishConfigured()
+  ) {
+    return;
+  }
+  try {
+    await runTelegramPublishJobs({ reason: `after-${reason}` });
+  } catch (err) {
+    console.error(
+      "[telegram-publish] after scrape failed:",
+      err.message || err,
+    );
+  }
+}
 
 let isRunning = false;
 let activeReason = null;
@@ -75,6 +106,7 @@ async function runScrapeJobs({ reason = "manual" } = {}) {
     await scrapeJobs();
     const durationMs = Date.now() - started;
     console.log(`[scraper] done reason=${reason} durationMs=${durationMs}`);
+    await maybePublishTelegramChannelAfterScrape(reason);
     return {
       skipped: false,
       reason,
@@ -104,6 +136,7 @@ async function startScrapeJobsInBackground({ reason = "manual" } = {}) {
       await scrapeJobs();
       const durationMs = Date.now() - started;
       console.log(`[scraper] done reason=${reason} durationMs=${durationMs}`);
+      await maybePublishTelegramChannelAfterScrape(reason);
     } catch (err) {
       console.error(`[scraper] failed reason=${reason}`, err.message || err);
     } finally {
