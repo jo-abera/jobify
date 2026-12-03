@@ -15,6 +15,7 @@ const {
   findJobsPendingTelegramPublish,
   markJobPostedToTelegramChannelIfUnset,
 } = require("./telegramChannelPublishStore");
+const { selectJobsForChannelPublish } = require("../utils/telegramPublishJobFilter");
 
 const { formatPostedDate } = require("../utils/formatPostedDate");
 
@@ -115,7 +116,11 @@ async function runTelegramChannelPublish({
   }
 
   const batchLimit = limit ?? getTelegramPublishBatchLimit();
-  const jobs = await findJobsPendingTelegramPublish({ limit: batchLimit });
+  const candidates = await findJobsPendingTelegramPublish({
+    limit: batchLimit,
+    scanLimit: batchLimit * 6,
+  });
+  const jobs = selectJobsForChannelPublish(candidates, batchLimit);
   if (jobs.length === 0) {
     console.log(`[telegram-publish] Nothing to post (reason=${reason})`);
     return { skipped: false, posted: 0, failed: 0, pending: 0 };

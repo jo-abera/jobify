@@ -163,13 +163,17 @@ function parseJobMessage(text, channelName, messageUrl, htmlApplyLink = null) {
 
   // Reject messages that aren't actually valid job posts —
   // e.g. too short, or matched junk text instead of a real title
+  const titleLower = (title || "").toLowerCase();
   if (
     !title ||
     title.length < 3 ||
     title.includes("------") ||
     title.includes("jobs-2026") ||
     title.startsWith("is open") ||
-    title.startsWith("@")
+    title.startsWith("@") ||
+    titleLower.includes("subject line of the email") ||
+    titleLower.includes("don't forget to merge") ||
+    titleLower.startsWith("at the subject line")
   )
     return null;
 

@@ -4,14 +4,30 @@
  */
 
 const prisma = require("../config/db");
-const { postedAtListingFilter } = require("../utils/jobListingWindow");
+const {
+  postedAtListingFilter,
+  jobListingSince,
+} = require("../utils/jobListingWindow");
 
 const DEFAULT_BATCH_LIMIT = 10;
 const MAX_BATCH_LIMIT = 25;
 
+/** Prefer recent source posts so a large backlog does not block today's jobs. */
+function publishPostedAtGte() {
+  const listingFloor = jobListingSince();
+  const raw = String(process.env.TELEGRAM_PUBLISH_FRESH_HOURS ?? "").trim();
+  if (raw === "0") return listingFloor;
+  const hours = Number(raw);
+  const windowHours =
+    Number.isFinite(hours) && hours > 0 ? hours : 48;
+  const fresh = new Date(Date.now() - windowHours * 60 * 60 * 1000);
+  return fresh > listingFloor ? fresh : listingFloor;
+}
+
 function pendingTelegramPublishWhere() {
   return {
     ...postedAtListingFilter(),
+    postedAt: { gte: publishPostedAtGte() },
     telegramChannelPosted: false,
     telegramChannelMessageId: null,
   };
@@ -25,15 +41,22 @@ async function countJobsPendingTelegramPublish() {
  * New scraped jobs eligible for the aggregator channel (newest first).
  * @param {{ limit?: number }} options
  */
-async function findJobsPendingTelegramPublish({ limit = DEFAULT_BATCH_LIMIT } = {}) {
-  const take = Math.min(
+async function findJobsPendingTelegramPublish({
+  limit = DEFAULT_BATCH_LIMIT,
+  scanLimit,
+} = {}) {
+  const batch = Math.min(
     MAX_BATCH_LIMIT,
     Math.max(1, Number(limit) || DEFAULT_BATCH_LIMIT),
+  );
+  const scan = Math.min(
+    100,
+    Math.max(batch, Number(scanLimit) || batch * 6),
   );
   return prisma.job.findMany({
     where: pendingTelegramPublishWhere(),
     orderBy: { postedAt: "desc" },
-    take,
+    take: scan,
   });
 }
 
