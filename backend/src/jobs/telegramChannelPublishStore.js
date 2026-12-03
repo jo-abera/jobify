@@ -32,8 +32,7 @@ async function findJobsPendingTelegramPublish({ limit = DEFAULT_BATCH_LIMIT } = 
   );
   return prisma.job.findMany({
     where: pendingTelegramPublishWhere(),
-    // Source post date first; tie-break so freshly scraped rows beat old backlog.
-    orderBy: [{ postedAt: "desc" }, { updatedAt: "desc" }],
+    orderBy: { postedAt: "desc" },
     take,
   });
 }
