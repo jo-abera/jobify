@@ -75,6 +75,14 @@ async function invalidateJobsPublicCache() {
   } catch (err) {
     console.warn("[cache] jobs invalidation failed:", err.message || err);
   }
+  try {
+    const {
+      invalidateCompaniesPublicCache,
+    } = require("./companiesPublicCache");
+    await invalidateCompaniesPublicCache();
+  } catch (err) {
+    console.warn("[cache] companies invalidation failed:", err.message || err);
+  }
 }
 
 module.exports = {
