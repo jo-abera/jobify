@@ -7,6 +7,10 @@
 
 require("dotenv").config({ override: true });
 
+if (String(process.env.OTEL_ENABLED || "").toLowerCase() === "true") {
+  require("./src/otel");
+}
+
 const {
   assertProductionSecrets,
   getSessionSecret,
@@ -41,7 +45,10 @@ const {
 } = require("./src/config/telegram");
 const { runTelegramPublishJobs } = require("./src/jobs/telegramPublishRunner");
 const { startTelegramBotUpdates, stopTelegramBotUpdates } = require("./src/utils/telegramBot");
-const { generalApiLimiter } = require("./src/middleware/rateLimit.middleware");
+const {
+  generalApiLimiter,
+  isGeneralApiRateLimitDisabled,
+} = require("./src/middleware/rateLimit.middleware");
 const { getCache } = require("./src/cache");
 
 require("./src/config/passport");
@@ -227,6 +234,11 @@ async function maybeRunStartupScraper() {
 
 const server = app.listen(PORT, async () => {
   console.log(`Server is running on port ${PORT}`);
+  if (isGeneralApiRateLimitDisabled()) {
+    console.log(
+      "[rate-limit] General /api limiter OFF (RATE_LIMIT_DISABLED=true, local only)",
+    );
+  }
   getCache();
   try {
     await startTelegramBotUpdates();
