@@ -11,12 +11,62 @@ const {
   withResolvedCompany,
 } = require("../utils/companyProfile");
 const { normalizeJobLocation, pickHeadquarters } = require("../utils/jobLocation");
+const { withCompaniesPublicCache } = require("../cache/companiesPublicCache");
 
-async function loadActiveJobs() {
+const JOB_SELECT_DIRECTORY = {
+  company: true,
+  description: true,
+  title: true,
+  url: true,
+  source: true,
+};
+
+const JOB_SELECT_DETAIL = {
+  id: true,
+  company: true,
+  description: true,
+  title: true,
+  url: true,
+  source: true,
+  location: true,
+  salary: true,
+  type: true,
+  category: true,
+  workMode: true,
+  experienceLevel: true,
+  postedAt: true,
+};
+
+async function loadActiveJobs(select = undefined) {
   return prisma.job.findMany({
     where: postedAtListingFilter(),
     orderBy: { postedAt: "desc" },
+    ...(select ? { select } : {}),
   });
+}
+
+async function buildCompaniesListBody() {
+  const jobs = await loadActiveJobs(JOB_SELECT_DIRECTORY);
+  const groups = groupJobsByCompanySlug(jobs, { directoryOnly: true });
+  const slugs = [...groups.keys()];
+
+  const stored = await findStoredCompanies(slugs);
+  const storedBySlug = new Map(stored.map((c) => [c.slug, c]));
+
+  const companies = [...groups.entries()]
+    .map(([slug, group]) => {
+      const name = storedBySlug.get(slug)?.name || pickCanonicalName(group);
+      return {
+        slug,
+        name,
+        openJobCount: group.length,
+        website:
+          storedBySlug.get(slug)?.website || inferWebsiteFromJobs(group),
+      };
+    })
+    .sort((a, b) => b.openJobCount - a.openJobCount || a.name.localeCompare(b.name));
+
+  return { companies };
 }
 
 function stripJobForList(job) {
@@ -81,27 +131,13 @@ async function mergeCompanyProfile(slug, jobs) {
 
 exports.listCompanies = async (_req, res) => {
   try {
-    const jobs = await loadActiveJobs();
-    const groups = groupJobsByCompanySlug(jobs, { directoryOnly: true });
-    const slugs = [...groups.keys()];
-
-    const stored = await findStoredCompanies(slugs);
-    const storedBySlug = new Map(stored.map((c) => [c.slug, c]));
-
-    const companies = [...groups.entries()]
-      .map(([slug, group]) => {
-        const name = storedBySlug.get(slug)?.name || pickCanonicalName(group);
-        return {
-          slug,
-          name,
-          openJobCount: group.length,
-          website:
-            storedBySlug.get(slug)?.website || inferWebsiteFromJobs(group),
-        };
-      })
-      .sort((a, b) => b.openJobCount - a.openJobCount || a.name.localeCompare(b.name));
-
-    res.json({ companies });
+    const { body, cacheHit } = await withCompaniesPublicCache(
+      "list",
+      "_",
+      buildCompaniesListBody,
+    );
+    res.setHeader("X-Cache", cacheHit ? "HIT" : "MISS");
+    res.json(body);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to load companies" });
@@ -115,21 +151,34 @@ exports.getCompanyBySlug = async (req, res) => {
       return res.status(400).json({ message: "Invalid company" });
     }
 
-    const jobs = await loadActiveJobs();
-    const matched = jobs
-      .map((j) => withResolvedCompany(j, { directoryOnly: true }))
-      .filter(Boolean)
-      .filter((j) => slugifyCompany(j.company) === slug);
+    const { body, cacheHit } = await withCompaniesPublicCache(
+      "slug",
+      slug,
+      async () => {
+        const jobs = await loadActiveJobs(JOB_SELECT_DETAIL);
+        const matched = jobs
+          .map((j) => withResolvedCompany(j, { directoryOnly: true }))
+          .filter(Boolean)
+          .filter((j) => slugifyCompany(j.company) === slug);
 
-    if (matched.length === 0) {
+        if (matched.length === 0) {
+          return { notFound: true };
+        }
+
+        const company = await mergeCompanyProfile(slug, matched);
+        return {
+          notFound: false,
+          company,
+          jobs: matched.map(stripJobForList),
+        };
+      },
+    );
+
+    res.setHeader("X-Cache", cacheHit ? "HIT" : "MISS");
+    if (body.notFound) {
       return res.status(404).json({ message: "Company not found" });
     }
-
-    const company = await mergeCompanyProfile(slug, matched);
-    res.json({
-      company,
-      jobs: matched.map(stripJobForList),
-    });
+    res.json({ company: body.company, jobs: body.jobs });
   } catch (err) {
     console.error(err);
     const msg = err.message || "";
