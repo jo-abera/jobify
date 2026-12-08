@@ -3,7 +3,9 @@
  *
  * Env (optional):
  *   RATE_LIMIT_API_WINDOW_MS, RATE_LIMIT_API_MAX
+ *   RATE_LIMIT_AUTH_WINDOW_MS, RATE_LIMIT_AUTH_MAX
  *   RATE_LIMIT_AI_WINDOW_MS, RATE_LIMIT_AI_MAX
+ *   RATE_LIMIT_DISABLED=true — skip general API limiter locally only (not production / Render)
  */
 
 const rateLimit = require("express-rate-limit");
@@ -20,6 +22,17 @@ function readPositiveInt(envVal, fallback) {
 
 function clientIp(req) {
   return req.ip || req.socket?.remoteAddress || "unknown";
+}
+
+/** Bypass is blocked only on real production NODE_ENV (Render sets this). RENDER alone in local .env must not block k6. */
+function isGeneralApiRateLimitBypassBlocked() {
+  return process.env.NODE_ENV === "production";
+}
+
+/** Local k6 / load tests: RATE_LIMIT_DISABLED=true in shell or backend/.env (never on production). */
+function isGeneralApiRateLimitDisabled() {
+  if (isGeneralApiRateLimitBypassBlocked()) return false;
+  return String(process.env.RATE_LIMIT_DISABLED || "").toLowerCase() === "true";
 }
 
 function formatWaitLabel(windowMs) {
@@ -70,7 +83,8 @@ const generalApiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => clientIp(req),
-  skip: (req) => isAuthSensitivePath(req),
+  skip: (req) =>
+    isGeneralApiRateLimitDisabled() || isAuthSensitivePath(req),
   handler: json429(
     `Too many requests from this address. Wait ${formatWaitLabel(apiWindowMs)} and try again.`,
   ),
@@ -108,4 +122,5 @@ module.exports = {
   generalApiLimiter,
   resumeScoringLimiter,
   authSensitiveLimiter,
+  isGeneralApiRateLimitDisabled,
 };
