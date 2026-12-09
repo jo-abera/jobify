@@ -8,9 +8,9 @@
 |--------|--------|
 | **Environment (local)** | `http://localhost:5000` |
 | **Production** | `https://jobify-backend-u9vz.onrender.com` (Render); see `performance/PRODUCTION_K6.md` |
-| **Last updated** | 2026-12-08 |
+| **Last updated** | 2026-12-09 |
 | **k6** | `winget install GrafanaLabs.k6` — tests in `performance/tests/` |
-| **OpenTelemetry** | Local console traces when `OTEL_ENABLED=true` (`backend/src/otel.js`) |
+| **OpenTelemetry** | Local console or prod **OTLP → Grafana Cloud** (`jobify-api`) when `OTEL_ENABLED=true` |
 | **Companies API** | Public read-through cache (`companiesPublicCache.js`), invalidated with job cache |
 
 ---
@@ -222,9 +222,26 @@ Hit any route or run smoke/k6; span JSON appears in **the backend terminal** (ve
 
 ## Findings & recommendations
 
-1. **Local smoke:** Before cache, companies p50 ~400 ms (slowest). After cache, companies **p50 ~1.1 ms**; overall p95 still driven by occasional **MISS** on companies/jobs/stats in a 3-iteration smoke.
-2. **Local k6 (5 VUs):** **0% failures** with rate limit bypass; overall **p95 ~652 ms** (mix of fast cached reads + occasional slow paths).
-3. **Local k6 (100 VUs):** Before cache, **`/api/companies` ~73%** failures and p95 ~**10 s**. After **companies public cache**, **0% HTTP failures**, companies **100%** checks, p95 **~9.3 ms** on warm cache (~109k requests). One flaky **`/api/jobs`** check in the validation re-run. Cold cache after scrape still rebuilds the list once.
-4. **Rate limit:** Without `RATE_LIMIT_DISABLED=true` locally, the same k6 script shows ~**73% 429** errors; document that in prod/staging tests.
-5. **Production k6 (post-deploy):** **5 VUs**, **0%** errors, **100%** checks, p95 **~569 ms** on `jobify-backend-u9vz.onrender.com` with Redis cache live. Use low VUs on prod to stay under **300/15m/IP**; **100 VUs** from one IP will 429.
-6. **OpenTelemetry (prod):** OTLP to Grafana Cloud configured on Render; trace search + waterfall reviewed for `jobify-api` (screenshots above). Optional: filter TraceQL to `GET` only when demoing API routes; cold-cache SQL tuning for `/api/companies` rebuild if needed.
+### Findings
+
+1. **Root cause (companies):** Uncached `listCompanies` ran a heavy `findMany` on every request. Under **100 VUs** locally this drove **~73%** failures (timeouts/errors) on `GET /api/companies` before the fix.
+2. **Fix (companies cache):** Read-through cache + in-flight coalesce (`companiesPublicCache.js`), lean Prisma `select`, `X-Cache` header, invalidation with job public cache. After deploy: **100%** companies checks at 100 VU (warm cache) and **0%** prod k6 failures at 5 VU.
+3. **Local smoke:** Companies **p50** dropped from ~**400 ms** (pre-cache) to ~**1.1 ms** (post-cache). Overall p95 still spikes on occasional cache **MISS** across jobs/stats/companies in a 3-iteration smoke.
+4. **Local k6 (5 VUs):** **0%** HTTP failures with `RATE_LIMIT_DISABLED=true`; mixed fast cache hits and slower MISS paths (**p95 ~652 ms** in documented run).
+5. **Local k6 (100 VUs):** Pre-cache: **9.25%** `http_req_failed`, companies **~73%** check failures, p95 ~**10 s**. Post-cache (warm): **~109k** requests, **0%** failures, companies **100%** checks, p95 **~9 ms**. Re-run with **OTel console export on** still passed thresholds but **med ~1.7 s** (100% checks) — tracing + dev server add overhead; disable `OTEL_ENABLED` for pure latency benchmarks.
+6. **Rate limiting:** **300 req / 15 min / IP** on `/api` explains local k6 **~73% 429** without bypass. Production load tests must use **low VUs** (e.g. 5) from one client; **100 VUs** on prod from one IP is a rate-limit test, not capacity.
+7. **Production k6 (post-deploy):** **5 VUs**, **0%** errors, **100%** checks (**600/600**), med **~362 ms**, p95 **~569 ms** — dominated by network + Render, not DB ms on cached paths.
+8. **Deploy:** OpenTelemetry npm peers required `backend/.npmrc` (`legacy-peer-deps=true`) for Render `npm install` (ERESOLVE without it).
+9. **OpenTelemetry (prod):** OTLP to Grafana Cloud works (`jobify-api`). Waterfall shows Express middleware + **Prisma** on routes (e.g. `GET /api/jobs/by-ids` ~1.88 s). Trace list mixes real **GET** API traffic with many **`POST` ~10.2 s** spans from **crawlers/bots** on the public URL — filter `GET` in Explore for SLO-style review.
+10. **k6 vs OTel:** k6 = **client** latency and success rate under load; OTel = **server** per-route span breakdown. Use both in the report; they answer different questions.
+
+### Recommendations
+
+| Priority | Recommendation |
+|----------|----------------|
+| **Done** | Ship companies public cache; keep Redis on Render (`/api/health` → `cache: redis`). |
+| **Ops** | Run prod k6 at **≤5–10 VUs**; document rate-limit policy in `performance/PRODUCTION_K6.md` (already noted). |
+| **Observability** | Keep prod OTel + Grafana; use TraceQL `GET` filter for demos; optional **span metrics** / RED dashboard later. |
+| **Benchmark hygiene** | Turn **off** OTel console export when measuring raw local k6 latency; re-enable for Prisma/cache investigations. |
+| **Security / noise** | Consider stricter rate limits or WAF rules for anonymous **POST** spam to the API host (bots visible in traces). |
+| **Future perf** | Optional SQL/aggregation for **cold** companies cache rebuild; monitor Prisma duration on cache MISS in Grafana. |
