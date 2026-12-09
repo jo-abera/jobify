@@ -123,16 +123,18 @@ k6 still sends from **one machine / one IP**; production **300/15m** limit appli
 
 | Metric | Local 5 VUs | Local 100 VUs (pre-fix) | Local 100 VUs (post-fix) | Production |
 |--------|-------------|-------------------------|--------------------------|------------|
-| **http_req_duration med (≈ p50)** | **1.3 ms** | 1.3 ms | **2.1 ms** | **302 ms** |
-| **http_req_duration p90** | **415.7 ms** | ~**10 s** | **6.7 ms** | **778 ms** |
-| **http_req_duration p95** | **651.8 ms** | ~**10 s** | **9.3 ms** | **1.07 s** |
-| **http_req_duration avg** | 87.9 ms | 1.76 s | **26.4 ms** | **409 ms** |
-| **http_req_failed** | **0.00%** | **9.25%** | **0.00%** (1/109280) | **0.00%** (0/576) |
-| **checks succeeded** | **100%** | 90.74% | **99.99%** | **100%** |
-| **HTTP requests** | 1,424 | 9,056 | **109,280** | **576** |
-| **VUs / duration** | 5, ~1m15s | 100, ~3m30s | 100, ~3m31s | **5**, ~1m17s |
+| **http_req_duration med (≈ p50)** | **1.3 ms** | 1.3 ms | **2.1 ms** | **362 ms** |
+| **http_req_duration p90** | **415.7 ms** | ~**10 s** | **6.7 ms** | **427 ms** |
+| **http_req_duration p95** | **651.8 ms** | ~**10 s** | **9.3 ms** | **569 ms** |
+| **http_req_duration avg** | 87.9 ms | 1.76 s | **26.4 ms** | **388 ms** |
+| **http_req_failed** | **0.00%** | **9.25%** | **0.00%** (1/109280) | **0.00%** (0/600) |
+| **checks succeeded** | **100%** | 90.74% | **99.99%** | **100%** (600/600) |
+| **HTTP requests** | 1,424 | 9,056 | **109,280** | **600** |
+| **VUs / duration** | 5, ~1m15s | 100, ~3m30s | 100, ~3m31s | **5**, ~1m18s |
 
-**Production k6 (2026-12-08):** `BASE_URL=https://jobify-backend-u9vz.onrender.com`, health warmup ~**28 s** (cold), then **5 VUs** `all-endpoints` — **100%** checks, med **302 ms**, p(95)=**1.07 s**, max **2.72 s**. Prod cache: **redis** (per `/api/health`). Slower than local largely due to network + Render (warm instance during test).
+**Production k6 (2026-12-08, post-deploy):** After successful Render deploy (companies cache + OTel deps). `BASE_URL=https://jobify-backend-u9vz.onrender.com`, **5 VUs** `all-endpoints`, `JOB_ID=18035a63-a957-49d4-9bc5-1cb452b1389d` — **100%** checks, med **362 ms**, p(90)=**427 ms**, p(95)=**569 ms**, max **2.16 s**. Prod cache: **redis**. All eight route checks green including **`GET /api/companies`**. Latency is dominated by network + Render, not local-ms DB paths.
+
+_Earlier same-day prod runs (pre/post cache on server): first warmup run med **302 ms**, p(95) **1.07 s**; one flaky run **3.54%** HTTP failures, p(95) **~951 ms**._
 
 **Local 5 VUs (2026-12-08):** all route checks green; med 1.28 ms, p(95)=651.75 ms, max 2.79 s. `RATE_LIMIT_DISABLED=true` in `backend/.env`.
 
@@ -175,7 +177,7 @@ k6 default summary does not print per-`name` percentiles here. All routes **0% e
 | **Packages** | `@opentelemetry/sdk-node`, `auto-instrumentations-node`, `exporter-trace-otlp-http`, `@prisma/instrumentation@6.19.3` (same as client), `sdk-trace-base` (console) |
 | **Service name** | `jobify-api` (`OTEL_SERVICE_NAME`) |
 | **Local exporter** | **Console** (spans printed in the API terminal) if `OTEL_EXPORTER_OTLP_ENDPOINT` is unset |
-| **Production / Grafana** | Set `OTEL_EXPORTER_OTLP_ENDPOINT` + `OTEL_EXPORTER_OTLP_HEADERS` on Render (optional) |
+| **Production / Grafana** | **OTLP** on Render → Grafana Cloud Traces (`grafanacloud-…-traces`); verified **2026-12-09** |
 
 **Enable locally** — in `backend/.env`:
 
@@ -190,6 +192,30 @@ Hit any route or run smoke/k6; span JSON appears in **the backend terminal** (ve
 
 **Notes:** Complements k6 (client timing) with server-side HTTP + Prisma spans. Compare cache MISS vs HIT on `/api/companies` via span duration after invalidation.
 
+### Production verification (Grafana Cloud)
+
+**When:** 2026-12-09, Explore time range **Last 1 hour**  
+**Query:** Search → service `jobify-api` → `{ resource.service.name = "jobify-api" }`  
+**Backend:** `https://jobify-backend-u9vz.onrender.com` (Render + `OTEL_ENABLED=true`, OTLP export)
+
+**Trace list (screenshots):** Grafana Explore shows live traces for `jobify-api`:
+
+![Grafana traces table — jobify-api (1)](performance/screenshots/grafana-traces-jobify-api-table-1.png)
+
+![Grafana traces table — jobify-api (2)](performance/screenshots/grafana-traces-jobify-api-table-2.png)
+
+**How to read the table:**
+
+| Observation | Interpretation |
+|-------------|----------------|
+| `GET /api/health` (~**1 ms**), `GET /api/jobs/...`, `GET /api/jobs/category-counts` (~**0.5–1.9 s**) | Real public API routes from users, frontend, or `curl`/k6 — aligns with production k6 latency order-of-magnitude. |
+| Many **`POST`** spans ~**10.2 s** | Internet crawlers/bots hitting the public Render URL; not the k6 `all-endpoints` script (mostly GET). Useful as noise / abuse context, not core SLO signal. |
+| `prisma:client:load_engine`, `dns.lookup` | SDK/infrastructure child spans — shows auto-instrumentation + Prisma plugin working. |
+
+**Waterfall (span timeline):** Open any **Trace ID** in Explore to see the Gantt/waterfall (HTTP → Express middleware → route handler → Prisma). Example reviewed: `GET /api/jobs/by-ids` ~1.86 s, 29 spans, HTTP 200.
+
+**Deliverable role:** k6 proves **client-side** latency and error rate under load; Grafana traces prove **server-side** route-level breakdown on production after OTLP export.
+
 ---
 
 ## Findings & recommendations
@@ -198,5 +224,5 @@ Hit any route or run smoke/k6; span JSON appears in **the backend terminal** (ve
 2. **Local k6 (5 VUs):** **0% failures** with rate limit bypass; overall **p95 ~652 ms** (mix of fast cached reads + occasional slow paths).
 3. **Local k6 (100 VUs):** Before cache, **`/api/companies` ~73%** failures and p95 ~**10 s**. After **companies public cache**, **0% HTTP failures**, companies **100%** checks, p95 **~9.3 ms** on warm cache (~109k requests). One flaky **`/api/jobs`** check in the validation re-run. Cold cache after scrape still rebuilds the list once.
 4. **Rate limit:** Without `RATE_LIMIT_DISABLED=true` locally, the same k6 script shows ~**73% 429** errors; document that in prod/staging tests.
-5. **Production k6:** **5 VUs**, **0%** errors, p95 ~**1.07 s** on `jobify-backend-u9vz.onrender.com` (after health warmup). Use low VUs on prod to stay under **300/15m/IP**; **100 VUs** from one IP will 429.
-6. **Next steps:** k6 against Render URL; add OTel; optional SQL aggregation for cold-cache `/api/companies` (cache already shipped).
+5. **Production k6 (post-deploy):** **5 VUs**, **0%** errors, **100%** checks, p95 **~569 ms** on `jobify-backend-u9vz.onrender.com` with Redis cache live. Use low VUs on prod to stay under **300/15m/IP**; **100 VUs** from one IP will 429.
+6. **OpenTelemetry (prod):** OTLP to Grafana Cloud configured on Render; trace search + waterfall reviewed for `jobify-api` (screenshots above). Optional: filter TraceQL to `GET` only when demoing API routes; cold-cache SQL tuning for `/api/companies` rebuild if needed.

@@ -28,9 +28,11 @@
 ```powershell
 cd D:\projects\jobify
 
+# Use a real UUID from /api/jobs?limit=1 — do NOT type <uuid>; in PowerShell
+# "<" is input redirection and causes "The system cannot find the file specified."
 .\performance\scripts\k6.cmd run `
   -e BASE_URL=https://jobify-backend-u9vz.onrender.com `
-  -e JOB_ID=<uuid-from-prod-jobs> `
+  -e JOB_ID=00000000-0000-0000-0000-000000000000 `
   performance/tests/all-endpoints.test.js
 ```
 
