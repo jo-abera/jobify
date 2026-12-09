@@ -212,7 +212,9 @@ Hit any route or run smoke/k6; span JSON appears in **the backend terminal** (ve
 | Many **`POST`** spans ~**10.2 s** | Internet crawlers/bots hitting the public Render URL; not the k6 `all-endpoints` script (mostly GET). Useful as noise / abuse context, not core SLO signal. |
 | `prisma:client:load_engine`, `dns.lookup` | SDK/infrastructure child spans — shows auto-instrumentation + Prisma plugin working. |
 
-**Waterfall (span timeline):** Open any **Trace ID** in Explore to see the Gantt/waterfall (HTTP → Express middleware → route handler → Prisma). Example reviewed: `GET /api/jobs/by-ids` ~1.86 s, 29 spans, HTTP 200.
+**Waterfall (span timeline):** Open any **Trace ID** in Explore for the Gantt view (HTTP → Express middleware → route handler → Prisma). Example: `GET /api/jobs/by-ids`, **1.88 s**, **29 spans**, HTTP **200** (2026-12-09, Last 1 hour):
+
+![Grafana trace waterfall — GET /api/jobs/by-ids](performance/screenshots/grafana-trace-waterfall-get-jobs-by-ids.png)
 
 **Deliverable role:** k6 proves **client-side** latency and error rate under load; Grafana traces prove **server-side** route-level breakdown on production after OTLP export.
 
