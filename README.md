@@ -2,7 +2,13 @@
 
 Jobify is a full-stack job discovery and application tracking platform. It aggregates recent job listings, helps users manage applications on a Kanban board, and uses AI to compare resumes with job descriptions.
 
-[Jobify Website Live Demo](https://jobify-jo.vercel.app/)
+[![Telegram — @jobify_jobs](https://img.shields.io/badge/Telegram-@jobify_jobs-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/jobify_jobs)
+
+**Telegram:** [**@jobify_jobs**](https://t.me/jobify_jobs) — new listings as they are published (View & Apply on each post).
+
+[![Website — live demo](https://img.shields.io/badge/Website-live_demo-0F172A?style=for-the-badge&logo=googlechrome&logoColor=white)](https://jobify-jo.vercel.app/)
+
+**Website:** [Jobify live demo](https://jobify-jo.vercel.app/)
 
 ### Normal user login (demo)
 
