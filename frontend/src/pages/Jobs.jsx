@@ -33,6 +33,7 @@ import {
   writeStoredJobFilters,
   searchParamsFromStored,
 } from '../utils/jobFilterStorage';
+import { normalizeCategoryFilter } from '../constants/jobCategories';
 
 const PAGE_SIZE = 15;
 
@@ -327,7 +328,7 @@ export default function Jobs() {
   };
 
   const filterValues = {
-    category: searchParams.get('category') || '',
+    category: normalizeCategoryFilter(searchParams.get('category') || ''),
     workMode: searchParams.get('workMode') || '',
     experienceLevel: searchParams.get('experienceLevel') || '',
     postedWithin: searchParams.get('postedWithin') || '',

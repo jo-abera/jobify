@@ -1,4 +1,7 @@
-const { isValidJobCategory } = require('../constants/jobCategories');
+const {
+  isValidJobCategory,
+  categoriesForListFilter,
+} = require('../constants/jobCategories');
 const { isValidWorkMode } = require('../constants/workModes');
 const { isValidExperienceLevel } = require('../constants/experienceLevels');
 const { isValidSourceSite } = require('../constants/jobSources');
@@ -56,7 +59,11 @@ function buildJobListFilters(query) {
   }
 
   if (type) and.push({ type });
-  if (category && isValidJobCategory(category)) and.push({ category });
+  if (category && isValidJobCategory(category)) {
+    const cats = categoriesForListFilter(category);
+    if (cats.length === 1) and.push({ category: cats[0] });
+    else if (cats.length > 1) and.push({ category: { in: cats } });
+  }
 
   if (workMode && isValidWorkMode(workMode)) {
     and.push({ workMode });

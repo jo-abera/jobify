@@ -1,3 +1,5 @@
+import { normalizeCategoryFilter } from '../constants/jobCategories';
+
 /** Query keys synced between /jobs URL and GET /api/jobs */
 
 export const JOB_FILTER_PARAM_KEYS = [
@@ -21,7 +23,13 @@ export function apiParamsFromSearchParams(
   for (const key of JOB_FILTER_PARAM_KEYS) {
     if (omitCategory && key === 'category') continue;
     const value = searchParams.get(key);
-    if (value) params[key] = value;
+    if (!value) continue;
+    if (key === 'category') {
+      const normalized = normalizeCategoryFilter(value);
+      if (normalized) params[key] = normalized;
+    } else {
+      params[key] = value;
+    }
   }
   return params;
 }

@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "cache:smoke": "node scripts/smoke-cache.js",
+    "categories:backfill": "node scripts/backfill-job-categories.js",
     "cloudinary:backup": "node scripts/run-cloudinary-backup.js",
     "telegram:publish": "node scripts/run-telegram-publish.js"
   },

@@ -24,7 +24,10 @@ const {
 const { SOURCE_SITE_OPTIONS } = require("../constants/jobSources");
 const { WORK_MODES } = require("../constants/workModes");
 const { EXPERIENCE_LEVELS } = require("../constants/experienceLevels");
-const { JOB_CATEGORIES } = require("../constants/jobCategories");
+const {
+  JOB_CATEGORIES,
+  rollupCategoryForCounts,
+} = require("../constants/jobCategories");
 const { sanitizeJobFields } = require("../utils/sanitizeText");
 const {
   withJobsPublicCache,
@@ -102,8 +105,9 @@ exports.getCategoryCounts = async (req, res) => {
 
         for (const row of grouped) {
           const count = row._count._all;
-          if (byCategory[row.category] !== undefined) {
-            byCategory[row.category] = count;
+          const key = rollupCategoryForCounts(row.category);
+          if (byCategory[key] !== undefined) {
+            byCategory[key] += count;
           } else {
             byCategory.Other = (byCategory.Other || 0) + count;
           }
