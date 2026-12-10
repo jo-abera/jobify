@@ -4,7 +4,7 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isAdminUser } from '../utils/authPaths';
-import { TELEGRAM_JOBS_CHANNEL_URL } from '../constants/links';
+import TelegramChannelLink from './TelegramChannelLink';
 
 const year = new Date().getFullYear();
 
@@ -16,19 +16,6 @@ function FooterLink({ to, children }) {
     >
       {children}
     </Link>
-  );
-}
-
-function FooterExternalLink({ href, children }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-sm text-text-secondary transition-colors hover:text-blue-text"
-    >
-      {children}
-    </a>
   );
 }
 
@@ -120,9 +107,7 @@ export default function Footer() {
             <FooterHeading>Product</FooterHeading>
             <ul className="space-y-2.5">
               <li>
-                <FooterExternalLink href={TELEGRAM_JOBS_CHANNEL_URL}>
-                  Telegram @jobify_jobs ↗
-                </FooterExternalLink>
+                <TelegramChannelLink variant="inline" />
               </li>
               <li className="text-sm text-text-muted">Fresh listings from tracked sources</li>
               <li className="text-sm text-text-muted">Kanban application pipeline</li>

@@ -2,10 +2,26 @@
  * Home page hero — copy + search with a light product mock on the right.
  */
 import { Link } from 'react-router-dom';
-import { TELEGRAM_JOBS_CHANNEL_URL } from '../constants/links';
+import TelegramChannelLink, { heroQuickLinkClass } from './TelegramChannelLink';
 
 const subtitle =
   'Search fresh job listings in one place, move every application through your tracker, and see how well you match with AI resume scoring.';
+
+function HeroQuickActions() {
+  return (
+    <div className="mt-5 max-w-xl mx-auto lg:mx-0 w-full space-y-3" data-hero-quick-links="layout-d">
+      <TelegramChannelLink variant="compact" className="w-full max-w-none" />
+      <div className="flex flex-wrap gap-2 justify-center lg:justify-start">
+        <Link to="/jobs" className={heroQuickLinkClass(true)}>
+          Browse all jobs
+        </Link>
+        <Link to="/resume" className={heroQuickLinkClass(false)}>
+          Score your resume
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 function HeroProductMock() {
   return (
@@ -84,8 +100,8 @@ export default function HomeHero({ search, setSearch, onSubmit, stats }) {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search jobs, companies..."
                 className="flex-1 bg-bg-secondary sm:bg-transparent border border-border sm:border-0 rounded-xl sm:rounded-2xl px-4 py-3.5 text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-0 focus:border-border-hover"
+                placeholder="Search jobs, companies..."
               />
               <button
                 type="submit"
@@ -95,25 +111,7 @@ export default function HomeHero({ search, setSearch, onSubmit, stats }) {
               </button>
             </form>
 
-            <div className="mt-5 flex flex-wrap items-center justify-center lg:justify-start gap-4 text-sm font-medium">
-              <Link to="/jobs" className="text-blue-text hover:underline">
-                Browse all jobs →
-              </Link>
-              <a
-                href={TELEGRAM_JOBS_CHANNEL_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#26A5E4]/40 bg-[#26A5E4]/10 px-3 py-1.5 text-[#0a849e] font-semibold hover:bg-[#26A5E4]/20 transition-colors dark:text-[#5eb8c9]"
-              >
-                Telegram @jobify_jobs ↗
-              </a>
-              <Link
-                to="/resume"
-                className="text-text-secondary hover:text-blue-text transition-colors"
-              >
-                Score your resume
-              </Link>
-            </div>
+            <HeroQuickActions />
 
             <dl className="mt-10 pt-8 border-t border-border grid grid-cols-3 gap-4 max-w-md mx-auto lg:mx-0 lg:max-w-none">
               {metrics.map(({ value, label }) => (
