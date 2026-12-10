@@ -2,17 +2,15 @@
 
 Jobify is a full-stack job discovery and application tracking platform. It aggregates recent job listings, helps users manage applications on a Kanban board, and uses AI to compare resumes with job descriptions.
 
-<a href="https://t.me/jobify_jobs" target="_blank" rel="noopener noreferrer">
-  <img src="https://img.shields.io/badge/Telegram-@jobify_jobs-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram @jobify_jobs" />
-</a>
+[![Telegram — @jobify_jobs](https://img.shields.io/badge/Telegram-@jobify_jobs-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/jobify_jobs)
 
-**Telegram:** <a href="https://t.me/jobify_jobs" target="_blank" rel="noopener noreferrer"><strong>@jobify_jobs</strong></a> — new listings as they are published (View & Apply on each post).
+**Telegram:** [**@jobify_jobs**](https://t.me/jobify_jobs) — new listings as they are published (View & Apply on each post).
 
-<a href="https://jobify-jo.vercel.app/" target="_blank" rel="noopener noreferrer">
-  <img src="https://img.shields.io/badge/Website-live_demo-0F172A?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Jobify website live demo" />
-</a>
+[![Website — live demo](https://img.shields.io/badge/Website-live_demo-0F172A?style=for-the-badge&logo=googlechrome&logoColor=white)](https://jobify-jo.vercel.app/)
 
-**Website:** <a href="https://jobify-jo.vercel.app/" target="_blank" rel="noopener noreferrer">Jobify live demo</a>
+**Website:** [Jobify live demo](https://jobify-jo.vercel.app/)
+
+*On GitHub, README links always open in the same tab ([GitHub removes `target="_blank"`](https://github.com/github/markup/issues/1677)). Use **Ctrl+click** (Windows) or **⌘+click** (Mac), or open links from the [live site](https://jobify-jo.vercel.app/) (footer / home hero) — those open Telegram in a new tab.*
 
 ### Normal user login (demo)
 

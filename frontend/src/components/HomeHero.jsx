@@ -2,6 +2,7 @@
  * Home page hero — copy + search with a light product mock on the right.
  */
 import { Link } from 'react-router-dom';
+import { TELEGRAM_JOBS_CHANNEL_URL } from '../constants/links';
 
 const subtitle =
   'Search fresh job listings in one place, move every application through your tracker, and see how well you match with AI resume scoring.';
@@ -98,6 +99,14 @@ export default function HomeHero({ search, setSearch, onSubmit, stats }) {
               <Link to="/jobs" className="text-blue-text hover:underline">
                 Browse all jobs →
               </Link>
+              <a
+                href={TELEGRAM_JOBS_CHANNEL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#26A5E4]/40 bg-[#26A5E4]/10 px-3 py-1.5 text-[#0a849e] font-semibold hover:bg-[#26A5E4]/20 transition-colors dark:text-[#5eb8c9]"
+              >
+                Telegram @jobify_jobs ↗
+              </a>
               <Link
                 to="/resume"
                 className="text-text-secondary hover:text-blue-text transition-colors"
